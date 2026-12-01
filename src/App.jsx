@@ -1290,7 +1290,7 @@ function CRM({onSignOut}){
   const [priF,setPriF]             = useState("All");
   const [stsF,setStsF]             = useState("");
   const [repF,setRepF]             = useState("");
-  const [sortBy,setSortBy]         = useState("priority");
+  const [sortBy,setSortBy]         = useState("spend");
   const [viewMode,setViewMode]     = useState("grid");
   const [selected,setSelected]     = useState(null);
   const [showAdd,setShowAdd]       = useState(false);
@@ -1319,7 +1319,14 @@ function CRM({onSignOut}){
     if(repF)list=list.filter(c=>c.repName===repF);
     const ord={High:0,Medium:1,Low:2};
     if(sortBy==="priority")list=[...list].sort((a,b)=>(ord[a.priority]??3)-(ord[b.priority]??3));
-    else if(sortBy==="spend")list=[...list].sort((a,b)=>(parseFloat(b.monthlySpend)||0)-(parseFloat(a.monthlySpend)||0));
+    else if(sortBy==="spend"){
+      // Rank by real average of the last 6 full calendar months (same rule the database uses for spend levels); ties fall back to name
+      const now=new Date();
+      const months=[1,2,3,4,5,6].map(i=>{const d=new Date(now.getFullYear(),now.getMonth()-i,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;});
+      const avg6=c=>months.reduce((sum,m)=>{const h=(c.spendHistory||[]).find(e=>e.month===m);return sum+(h?(parseFloat(h.amount)||0):0);},0)/6;
+      const avgs=new Map(list.map(c=>[c.id,avg6(c)]));
+      list=[...list].sort((a,b)=>(avgs.get(b.id)-avgs.get(a.id))||(a.name||"").localeCompare(b.name||""));
+    }
     else if(sortBy==="rating")list=[...list].sort((a,b)=>(parseFloat(b.rating)||0)-(parseFloat(a.rating)||0));
     else if(sortBy==="followup")list=[...list].sort((a,b)=>(a.nextFollowUp||"9999")<(b.nextFollowUp||"9999")?-1:1);
     else if(sortBy==="distance")list=[...list].sort((a,b)=>distFromStore(a)-distFromStore(b));
