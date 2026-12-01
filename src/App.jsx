@@ -1213,7 +1213,7 @@ function RoutePlanner({customers,onClose}){
   const [saved,setSaved]=useState([]);
   const [routeName,setRouteName]=useState("");
   const [startFromStore,setStartFromStore]=useState(false);
-  const pool=[...customers.filter(c=>c.name.toLowerCase().includes(search.toLowerCase())||c.town.toLowerCase().includes(search.toLowerCase()))].sort((a,b)=>distFromStore(a)-distFromStore(b));
+  const pool=[...customers.filter(c=>(c.name||"").toLowerCase().includes(search.toLowerCase())||(c.town||"").toLowerCase().includes(search.toLowerCase()))].sort((a,b)=>distFromStore(a)-distFromStore(b));
   const toggle=c=>setStops(p=>p.find(s=>s.id===c.id)?p.filter(s=>s.id!==c.id):[...p,c]);
   const moveUp=i=>{if(i===0)return;const s=[...stops];[s[i-1],s[i]]=[s[i],s[i-1]];setStops(s);};
   const moveDown=i=>{if(i===stops.length-1)return;const s=[...stops];[s[i],s[i+1]]=[s[i+1],s[i]];setStops(s);};
@@ -1312,7 +1312,7 @@ function CRM({onSignOut}){
 
   const filtered=useMemo(()=>{
     let list=activeTab==="stocking"?customers.filter(c=>c.isStocking):customers;
-    if(search){const q=search.toLowerCase();list=list.filter(c=>c.name.toLowerCase().includes(q)||c.type.toLowerCase().includes(q)||c.town.toLowerCase().includes(q)||(c.notes||"").toLowerCase().includes(q)||(c.contact||"").toLowerCase().includes(q)||(c.acctNum||"").includes(q));}
+    if(search){const q=search.toLowerCase();list=list.filter(c=>(c.name||"").toLowerCase().includes(q)||(c.type||"").toLowerCase().includes(q)||(c.town||"").toLowerCase().includes(q)||(c.notes||"").toLowerCase().includes(q)||(c.contact||"").toLowerCase().includes(q)||String(c.acctNum||"").toLowerCase().includes(q));}
     if(townF!=="All Towns")list=list.filter(c=>c.town===townF);
     if(priF!=="All")list=list.filter(c=>c.priority===priF);
     if(stsF)list=list.filter(c=>c.status===stsF);
