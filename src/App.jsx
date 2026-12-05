@@ -2,6 +2,13 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { supabase } from "./supabase";
 import Login from "./Login";
 import { loadCustomers, saveCustomer, insertCustomer, removeCustomer } from "./db";
+import Visit from "./Visit";
+import VisitLog from "./VisitLog";
+import RouteTab from "./RouteTab";
+import VisitDays from "./VisitDays";
+import { openVisit } from "./visitsDb";
+import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
+import AccountsHeader from "./AccountsHeader";
 
 // ─── SPEND TIERS ─────────────────────────────────────────────────────────────
 // Tiers are based on average monthly sales (last 6 full months). The database
@@ -93,16 +100,7 @@ const typeIcons = {
 };
 
 const mapsUrl = addr=>`https://maps.google.com/?q=${encodeURIComponent(addr)}`;
-function multiStopMapsUrl(stops){
-  if(!stops.length)return"#";
-  const enc=s=>encodeURIComponent(s).replace(/%20/g,"+");
-  if(stops.length===1)return`https://maps.google.com/?q=${enc(stops[0].fullAddress)}`;
-  const o=enc(stops[0].fullAddress),d=enc(stops[stops.length-1].fullAddress);
-  const w=stops.slice(1,-1).map(s=>enc(s.fullAddress)).join("|");
-  return`https://www.google.com/maps/dir/?api=1&origin=${o}&destination=${d}${w?`&waypoints=${w}`:""}&travelmode=driving`;
-}
-
-const today = ()=>new Date().toISOString().split("T")[0];
+const today = ()=>isoDate();
 const formatDate = d=>{ if(!d)return""; const dt=new Date(d+"T12:00:00"); return dt.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}); };
 const daysUntil = d=>{ if(!d)return null; const diff=new Date(d+"T12:00:00")-new Date(); return Math.ceil(diff/(1000*60*60*24)); };
 
@@ -121,18 +119,11 @@ function Fld({label,children}){return<div><label style={lbl}>{label}</label>{chi
 
 // ─── NAPA LOGO / BRAND MARK ───────────────────────────────────────────────────
 const NAPA_LOGO_B64 = "data:image/png;base64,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";
-function NapaBrand(){
-  return(
-    <img src={NAPA_LOGO_B64} alt="NAPA" style={{height:44,width:"auto",objectFit:"contain"}}/>
-  );
-}
-
 // ─── INVENTORY PANEL ──────────────────────────────────────────────────────────
 const INV_CATEGORIES = ["Air Filters","Batteries","Cabin Air Filters","Chemicals","Consumables","Fuel Filters","Oil Filters","Other","Wiper Blades"];
 
-function InvPanel({customer,onUpdate,onPersist}){
+function InvPanel({customer,onUpdate,onStartVisit}){
   const [items,setItems]=useState(customer.inventory||[]);
-  const [showCount,setShowCount]=useState(false);
   const [sortBy,setSortBy]=useState("desc");   // "desc" = by description, "part" = by part # in number order
   const [np,setNp]=useState({partNum:"",description:"",parLevel:"",currentStock:"",category:"Oil Filters"});
   const [editingId,setEditingId]=useState(null);
@@ -148,7 +139,7 @@ function InvPanel({customer,onUpdate,onPersist}){
   const updateStock=(id,val)=>save(items.map(i=>i.id===id?{...i,currentStock:parseInt(val)||0}:i));
   const remove=id=>save(items.filter(i=>i.id!==id));
   const saveEdit=id=>{
-    save(items.map(i=>i.id===id?{...i,partNum:editBuf.partNum,description:editBuf.description,parLevel:parseInt(editBuf.parLevel)||i.parLevel,category:editBuf.category||i.category}:i));
+    save(items.map(i=>i.id===id?{...i,partNum:editBuf.partNum,description:editBuf.description,parLevel:parseInt(editBuf.parLevel)||i.parLevel,category:editBuf.category||i.category,pos:parseInt(editBuf.pos)||i.pos}:i));
     setEditingId(null);
   };
   const toggleCollapse=cat=>setCollapsed(c=>({...c,[cat]:!c[cat]}));
@@ -166,7 +157,7 @@ function InvPanel({customer,onUpdate,onPersist}){
     <div style={{marginTop:14,padding:14,background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
       <div style={{fontWeight:800,fontSize:13,color:"#1e293b",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
         <span>📦 Inventory ({totalItems} items)</span>
-        {items.length>0&&<button onClick={()=>setShowCount(true)} style={{...btn(NAPA_RED),padding:"7px 12px",fontSize:12}}>📋 Count Inventory</button>}
+        {items.length>0&&onStartVisit&&<button onClick={()=>onStartVisit({...customer,inventory:items})} style={{...btn(NAPA_RED),padding:"7px 12px",fontSize:12}}>📋 Shelf Count</button>}
         {orderItems.length>0&&<span style={{background:"#fee2e2",color:"#991b1b",padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700}}>⚠️ {orderItems.length} need reorder</span>}
       </div>
 
@@ -197,12 +188,13 @@ function InvPanel({customer,onUpdate,onPersist}){
             {isOpen&&(
               <div style={{overflowX:"auto"}}>
                 <table style={{width:"100%",minWidth:480,borderCollapse:"collapse",fontSize:12}}>
-                  <thead><tr style={{background:NAPA_NAVY}}>{["Part #","Description","Min Stock","On Hand","Order","Actions"].map(h=><th key={h} style={{padding:"5px 8px",textAlign:"left",fontWeight:700,color:"#cbd5e1",fontSize:11}}>{h}</th>)}</tr></thead>
+                  <thead><tr style={{background:NAPA_NAVY}}>{["POS","Part #","Description","Min Stock","On Hand","Order","Actions"].map(h=><th key={h} style={{padding:"5px 8px",textAlign:"left",fontWeight:700,color:"#cbd5e1",fontSize:11}}>{h}</th>)}</tr></thead>
                   <tbody>{catItems.map(item=>{
                     const low=item.currentStock<item.parLevel;
                     const orderQty=low?item.parLevel-item.currentStock:0;
                     const isEditing=editingId===item.id;
                     return<tr key={item.id} style={{background:isEditing?"#f0f9ff":low?"#fff7ed":"#fff",borderBottom:"1px solid #f1f5f9"}}>
+                      <td style={{padding:"5px 7px",color:"#64748b"}}>{isEditing?<input type="number" min="1" value={editBuf.pos} onChange={e=>setEditBuf(b=>({...b,pos:e.target.value}))} style={{width:48,border:"1.5px solid #38bdf8",borderRadius:5,padding:"2px 4px",fontSize:11}}/>:(parseInt(item.pos)||items.indexOf(item)+1)}</td>
                       <td style={{padding:"5px 7px"}}>{isEditing?<input value={editBuf.partNum} onChange={e=>setEditBuf(b=>({...b,partNum:e.target.value}))} style={{width:70,border:"1.5px solid #38bdf8",borderRadius:5,padding:"2px 5px",fontSize:11}}/>:<span style={{color:"#64748b"}}>{item.partNum||"—"}</span>}</td>
                       <td style={{padding:"5px 7px"}}>{isEditing?<input value={editBuf.description} onChange={e=>setEditBuf(b=>({...b,description:e.target.value}))} style={{width:110,border:"1.5px solid #38bdf8",borderRadius:5,padding:"2px 5px",fontSize:11}}/>:<span style={{fontWeight:600,color:"#1f2937"}}>{item.description}</span>}</td>
                       <td style={{padding:"5px 7px",textAlign:"center"}}>{isEditing?<input type="number" value={editBuf.parLevel} min="1" onChange={e=>setEditBuf(b=>({...b,parLevel:e.target.value}))} style={{width:44,border:"1.5px solid #38bdf8",borderRadius:5,padding:"2px 4px",fontSize:11,textAlign:"center"}}/>:<span style={{color:"#64748b"}}>{item.parLevel}</span>}</td>
@@ -211,7 +203,7 @@ function InvPanel({customer,onUpdate,onPersist}){
                       <td style={{padding:"5px 7px",whiteSpace:"nowrap"}}>
                         {isEditing
                           ?<><button onClick={()=>saveEdit(item.id)} style={{background:"none",border:"none",color:"#16a34a",cursor:"pointer",fontSize:13,fontWeight:700,marginRight:4}}>✓</button><button onClick={()=>setEditingId(null)} style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:13}}>✕</button></>
-                          :<><button onClick={()=>{setEditingId(item.id);setEditBuf({partNum:item.partNum||"",description:item.description||"",parLevel:item.parLevel,category:item.category||cat});}} style={{background:"none",border:"none",color:"#2563eb",cursor:"pointer",fontSize:12,marginRight:2}}>✏️</button><button onClick={()=>remove(item.id)} style={{background:"none",border:"none",color:"#dc2626",cursor:"pointer",fontSize:14,fontWeight:700}}>×</button></>}
+                          :<><button onClick={()=>{setEditingId(item.id);setEditBuf({pos:parseInt(item.pos)||items.indexOf(item)+1,partNum:item.partNum||"",description:item.description||"",parLevel:item.parLevel,category:item.category||cat});}} style={{background:"none",border:"none",color:"#2563eb",cursor:"pointer",fontSize:12,marginRight:2}}>✏️</button><button onClick={()=>remove(item.id)} style={{background:"none",border:"none",color:"#dc2626",cursor:"pointer",fontSize:14,fontWeight:700}}>×</button></>}
                       </td>
                     </tr>;
                   })}</tbody>
@@ -241,205 +233,10 @@ function InvPanel({customer,onUpdate,onPersist}){
         </div>
       </div>
       <ReorderHistoryPanel customer={customer} onUpdate={onUpdate}/>
-      {showCount&&<CountMode customer={{...customer,inventory:items}} onClose={()=>setShowCount(false)} onFinish={upd=>{save(upd);if(onPersist)onPersist({...customer,inventory:upd});}}/>}
     </div>
   );
 }
 
-
-// ─── COUNT MODE: mobile-friendly inventory count + reorder summary ────────────
-const COUNT_ORDER=["Oil Filters","Air Filters","Cabin Air Filters","Fuel Filters"];
-const REORDER_EMAIL="pilotpointautoparts@gmail.com";
-const escHtml=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-
-function CountMode({customer,onFinish,onClose}){
-  const items=customer.inventory||[];
-  const [counts,setCounts]=useState({});      // part id -> what was typed in On Hand
-  const [step,setStep]=useState("count");     // "count" or "summary"
-  const [sortDir,setSortDir]=useState("asc");  // "asc" = Part # low to high, "desc" = high to low
-  const [collapsed,setCollapsed]=useState({});   // category name -> true when folded closed
-
-  // Group parts by category (the 4 main ones first, then any others)
-  const catList=[...COUNT_ORDER,...INV_CATEGORIES.filter(c=>!COUNT_ORDER.includes(c))];
-  const groups=catList.map(cat=>({
-    cat,
-    rows:items.filter(i=>(i.category||"Other")===cat).sort((a,b)=>(sortDir==="desc"?-1:1)*((a.partNum||"").localeCompare(b.partNum||"",undefined,{numeric:true})||(a.description||"").localeCompare(b.description||"")))
-  })).filter(g=>g.rows.length>0);
-
-  const isCounted=i=>counts[i.id]!==undefined&&counts[i.id]!=="";
-  const onHandOf=i=>parseInt(counts[i.id])||0;
-  const countedTotal=items.filter(isCounted).length;
-  const notCounted=items.length-countedTotal;
-
-  // Only parts that were counted AND are below Min Stock
-  const reorder=groups.flatMap(g=>g.rows.filter(i=>isCounted(i)&&onHandOf(i)<i.parLevel).map(i=>({category:g.cat,partNum:i.partNum||"—",description:i.description||"",qty:i.parLevel-onHandOf(i)})));
-
-  const today=new Date().toLocaleDateString("en-US");
-  const address=customer.fullAddress||[customer.address,customer.town&&`${customer.town}, TX`].filter(Boolean).join(", ")||"—";
-
-  const review=()=>{
-    if(notCounted>0&&!window.confirm(`${notCounted} part${notCounted!==1?"s":""} not counted yet. They will be left out of the reorder. Continue anyway?`))return;
-    // Save the new On Hand numbers for every part that was counted
-    onFinish(items.map(i=>isCounted(i)?{...i,currentStock:onHandOf(i)}:i));
-    setStep("summary");
-  };
-
-  const emailReorder=()=>{
-    const subject=`Stocking Reorder - ${customer.name} - ${today}`;
-    const lines=[
-      "STOCKING REORDER",
-      "",
-      `Customer: ${customer.name}`,
-      `Address: ${address}`,
-      `Contact: ${customer.contact||"—"}`,
-      `Phone: ${customer.phone||"—"}`,
-      `Account #: ${customer.acctNum||"—"}`,
-      `Date: ${today}`,
-      "",
-      "PARTS TO REORDER",
-      "Category | Part # | Quantity Needed",
-      "---------------------------------",
-      ...reorder.map(r=>`${r.category} | ${r.partNum} | ${r.qty}`),
-      "",
-      `Total: ${reorder.length} part number${reorder.length!==1?"s":""}, ${reorder.reduce((s,r)=>s+r.qty,0)} pieces`,
-    ];
-    window.location.href=`mailto:${REORDER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
-  };
-
-  const printSheet=()=>{
-    const w=window.open("","_blank");
-    if(!w){alert("Your browser blocked the print window. Allow pop-ups for this site and tap Print again.");return;}
-    const rows=reorder.map(r=>`<tr><td>${escHtml(r.category)}</td><td><strong>${escHtml(r.partNum)}</strong></td><td>${escHtml(r.description)}</td><td style="text-align:center;font-weight:700;font-size:15px">${r.qty}</td></tr>`).join("");
-    w.document.write(`<!DOCTYPE html><html><head><title>Stocking Reorder - ${escHtml(customer.name)} - ${today}</title>
-    <style>
-      body{font-family:Arial,sans-serif;padding:24px;color:#1e293b;}
-      .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;padding-bottom:14px;border-bottom:3px solid #cc0000;}
-      .logo{background:#cc0000;color:white;font-weight:900;font-size:24px;padding:6px 14px;border-radius:4px;letter-spacing:1px;}
-      h2{margin:0 0 4px;font-size:18px;}
-      .info{font-size:14px;line-height:1.7;margin-bottom:20px;}
-      table{width:100%;border-collapse:collapse;font-size:13px;}
-      th{background:#1e293b;color:white;padding:8px 10px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;}
-      td{padding:8px 10px;border-bottom:1px solid #e2e8f0;}
-      tr:nth-child(even) td{background:#f8fafc;}
-      .footer{margin-top:20px;font-size:11px;color:#94a3b8;text-align:center;}
-      @media print{button{display:none;}}
-    </style></head><body>
-    <div class="header">
-      <img src="${NAPA_LOGO_B64}" alt="NAPA" style="height:52px;width:auto"/>
-      <div style="text-align:right"><h2>Stocking Reorder</h2><div style="font-size:13px;color:#64748b">${today}</div></div>
-    </div>
-    <div class="info">
-      <div><strong>Customer:</strong> ${escHtml(customer.name)}</div>
-      <div><strong>Address:</strong> ${escHtml(address)}</div>
-      <div><strong>Contact:</strong> ${escHtml(customer.contact||"—")}</div>
-      <div><strong>Phone:</strong> ${escHtml(customer.phone||"—")}</div>
-      <div><strong>Account #:</strong> ${escHtml(customer.acctNum||"—")}</div>
-    </div>
-    <table><thead><tr><th>Category</th><th>Part #</th><th>Description</th><th style="text-align:center">Qty Needed</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="footer">NAPA Auto Parts · Pilot Point, TX</div>
-    <br/><button onclick="window.print()" style="padding:10px 24px;background:#cc0000;color:white;border:none;border-radius:6px;font-size:14px;font-weight:700;cursor:pointer;margin-right:10px">🖨️ Print / Save as PDF</button>
-    <button onclick="window.close()" style="padding:10px 24px;background:#64748b;color:white;border:none;border-radius:6px;font-size:14px;font-weight:700;cursor:pointer">Close</button>
-    </body></html>`);
-    w.document.close();
-  };
-
-  const bigBtn=(bg,color="#fff")=>({...btn(bg,color),width:"100%",padding:"14px 18px",fontSize:16,borderRadius:10});
-
-  return(
-    <div style={{position:"fixed",inset:0,background:"#f3f6fb",zIndex:300,display:"flex",flexDirection:"column"}}>
-      {/* Header */}
-      <div style={{background:NAPA_NAVY,padding:"12px 16px",borderBottom:`3px solid ${NAPA_YELLOW}`,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}>
-        <div style={{minWidth:0}}>
-          <div style={{color:"#fff",fontWeight:800,fontSize:16,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{step==="count"?"📋 Count Inventory":"🧾 Reorder Summary"}</div>
-          <div style={{color:"#94a3b8",fontSize:12,marginTop:2}}>{customer.name}{step==="count"?` · ${countedTotal} of ${items.length} counted`:` · ${today}`}</div>
-        </div>
-        <button onClick={onClose} style={{background:"none",border:"1.5px solid #64748b",color:"#cbd5e1",borderRadius:8,padding:"6px 12px",fontSize:13,fontWeight:700,cursor:"pointer",flexShrink:0}}>{step==="count"?"Cancel":"Done"}</button>
-      </div>
-
-      {step==="count"&&<>
-        <div style={{padding:"8px 12px",background:"#fff",borderBottom:"1.5px solid #e2e8f0",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
-          <div style={{display:"flex",gap:6,alignItems:"center"}}>
-            <button onClick={()=>setCollapsed(groups.reduce((a,g)=>({...a,[g.cat]:true}),{}))} style={{padding:"6px 10px",fontSize:12,fontWeight:700,borderRadius:8,cursor:"pointer",border:"1.5px solid #94a3b8",background:"#fff",color:"#475569"}}>Hide all</button>
-            <button onClick={()=>setCollapsed({})} style={{padding:"6px 10px",fontSize:12,fontWeight:700,borderRadius:8,cursor:"pointer",border:"1.5px solid #94a3b8",background:"#fff",color:"#475569"}}>Show all</button>
-          </div>
-          <span style={{fontSize:12,color:"#64748b",fontWeight:700}}>Sort parts by</span>
-          <div style={{display:"flex",gap:6}}>
-            {[["asc","Part # low → high"],["desc","Part # high → low"]].map(([val,label])=>(
-              <button key={label} onClick={()=>setSortDir(val)} style={{padding:"6px 10px",fontSize:12,fontWeight:700,borderRadius:8,cursor:"pointer",border:`1.5px solid ${NAPA_NAVY}`,background:sortDir===val?NAPA_NAVY:"#fff",color:sortDir===val?"#fff":NAPA_NAVY}}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <div style={{flex:1,overflowY:"auto",padding:12,WebkitOverflowScrolling:"touch"}}>
-          {groups.map(g=>(
-            <div key={g.cat} style={{marginBottom:14,background:"#fff",borderRadius:10,border:"1.5px solid #e2e8f0",overflow:"hidden"}}>
-              <div onClick={()=>setCollapsed(c=>({...c,[g.cat]:!c[g.cat]}))} style={{background:NAPA_PANEL,padding:"12px",borderLeft:`4px solid ${NAPA_YELLOW}`,fontWeight:800,fontSize:14,color:NAPA_NAVY,display:"flex",justifyContent:"space-between",alignItems:"center",cursor:"pointer",userSelect:"none"}}>
-                <span>{g.cat} <span style={{color:"#64748b",fontWeight:500,fontSize:12}}>({g.rows.filter(isCounted).length} of {g.rows.length} counted)</span></span>
-                <span style={{color:"#64748b",fontSize:14}}>{collapsed[g.cat]?"▶ Show":"▼ Hide"}</span>
-              </div>
-              {!collapsed[g.cat]&&<>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 64px 92px",gap:8,padding:"6px 12px",fontSize:10,fontWeight:700,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.05em"}}>
-                <div>Part #</div><div style={{textAlign:"center"}}>Min Stock</div><div style={{textAlign:"center"}}>On Hand</div>
-              </div>
-              {g.rows.map(i=>{
-                const low=isCounted(i)&&onHandOf(i)<i.parLevel;
-                return(
-                  <div key={i.id} style={{display:"grid",gridTemplateColumns:"1fr 64px 92px",gap:8,alignItems:"center",padding:"8px 12px",borderTop:"1px solid #f1f5f9",background:low?"#fff1f2":"#fff"}}>
-                    <div style={{minWidth:0}}>
-                      <div style={{fontWeight:800,fontSize:16,color:"#1e293b"}}>{i.partNum||"—"}</div>
-                      {i.description&&<div style={{fontSize:11,color:"#94a3b8",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{i.description}</div>}
-                    </div>
-                    <div style={{textAlign:"center",fontWeight:700,fontSize:16,color:"#64748b"}}>{i.parLevel}</div>
-                    <input type="number" inputMode="numeric" pattern="[0-9]*" min="0" value={counts[i.id]??""} placeholder="—"
-                      onChange={e=>setCounts(c=>({...c,[i.id]:e.target.value}))}
-                      style={{width:"100%",boxSizing:"border-box",height:46,fontSize:20,fontWeight:700,textAlign:"center",border:`2px solid ${low?"#cc0000":isCounted(i)?"#16a34a":"#c8d3e8"}`,borderRadius:8,color:NAPA_NAVY}}/>
-                  </div>
-                );
-              })}
-              </>}
-            </div>
-          ))}
-          {items.length===0&&<div style={{textAlign:"center",color:"#94a3b8",padding:40}}>No parts on this account yet. Add parts first.</div>}
-        </div>
-        <div style={{padding:12,background:"#fff",borderTop:"1.5px solid #e2e8f0"}}>
-          <button onClick={review} disabled={countedTotal===0} style={{...bigBtn(countedTotal===0?"#cbd5e1":NAPA_RED),cursor:countedTotal===0?"not-allowed":"pointer"}}>Done Counting — See Reorder →</button>
-        </div>
-      </>}
-
-      {step==="summary"&&(
-        <div style={{flex:1,overflowY:"auto",padding:12}}>
-          {notCounted>0&&<div style={{background:"#fef3c7",border:"1.5px solid #fcd34d",borderRadius:10,padding:"10px 12px",marginBottom:12,fontSize:13,color:"#92400e",fontWeight:600}}>⚠️ {notCounted} part{notCounted!==1?"s were":" was"} not counted and left off this list.</div>}
-          {reorder.length===0
-            ?<div style={{background:"#f0fdf4",border:"1.5px solid #bbf7d0",borderRadius:12,padding:30,textAlign:"center"}}>
-              <div style={{fontSize:40}}>✅</div>
-              <div style={{fontWeight:800,fontSize:17,color:"#16a34a",marginTop:6}}>Fully stocked — nothing to reorder</div>
-              <div style={{fontSize:13,color:"#64748b",marginTop:4}}>Your counts have been saved.</div>
-            </div>
-            :<>
-              <div style={{background:"#fff",borderRadius:10,border:"1.5px solid #e2e8f0",overflow:"hidden",marginBottom:14}}>
-                <div style={{padding:"10px 12px",background:"#fff7ed",color:"#c2410c",fontWeight:800,fontSize:14}}>{reorder.length} part{reorder.length!==1?"s":""} to reorder · {reorder.reduce((s,r)=>s+r.qty,0)} pieces</div>
-                <table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}>
-                  <thead><tr style={{background:NAPA_NAVY}}>{["Category","Part #","Qty Needed"].map((h,idx)=><th key={h} style={{padding:"8px 10px",textAlign:idx===2?"center":"left",color:"#cbd5e1",fontSize:11,textTransform:"uppercase"}}>{h}</th>)}</tr></thead>
-                  <tbody>{reorder.map((r,idx)=>(
-                    <tr key={idx} style={{borderBottom:"1px solid #f1f5f9"}}>
-                      <td style={{padding:"9px 10px",color:"#64748b",fontSize:13}}>{r.category}</td>
-                      <td style={{padding:"9px 10px",fontWeight:800,color:"#1e293b"}}>{r.partNum}</td>
-                      <td style={{padding:"9px 10px",textAlign:"center",fontWeight:900,fontSize:18,color:NAPA_RED}}>{r.qty}</td>
-                    </tr>))}
-                  </tbody>
-                </table>
-              </div>
-              <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                <button onClick={emailReorder} style={bigBtn(NAPA_RED)}>✉️ Email Reorder</button>
-                <button onClick={printSheet} style={bigBtn(NAPA_NAVY)}>🖨️ Print</button>
-              </div>
-              <div style={{fontSize:11,color:"#94a3b8",textAlign:"center",marginTop:8}}>Email opens a ready-to-send message to {REORDER_EMAIL}. Tap Send in your email app.</div>
-            </>}
-          <button onClick={()=>setStep("count")} style={{...bigBtn("#f1f5f9","#374151"),border:"1.5px solid #d1d5db",marginTop:14,fontSize:14,padding:"11px 18px"}}>← Back to Counting</button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ─── INVENTORY PRINT / PDF ────────────────────────────────────────────────────
 function InvPrintModal({customers,onClose}){
@@ -529,7 +326,7 @@ function InvPrintModal({customers,onClose}){
 }
 
 // ─── INVENTORY DASHBOARD ──────────────────────────────────────────────────────
-function InvDash({customers,onUpdate,onClose,onPrint}){
+function InvDash({customers,onUpdate,onClose,onPrint,onStartVisit}){
   const accts=customers.filter(c=>c.isStocking);
   const alerts=accts.flatMap(c=>(c.inventory||[]).filter(i=>i.currentStock<i.parLevel).map(i=>({...i,cName:c.name,cTown:c.town})));
   return(
@@ -553,7 +350,7 @@ function InvDash({customers,onUpdate,onClose,onPrint}){
                 <div><div style={{fontWeight:800,fontSize:14,color:"#1e293b"}}>{c.name}</div><div style={{fontSize:12,color:"#64748b"}}>{c.town}{c.contact?` · ${c.contact}`:""}</div></div>
                 <AddrLink addr={c.fullAddress}/>
               </div>
-              <InvPanel customer={c} onUpdate={onUpdate}/>
+              <InvPanel customer={c} onUpdate={onUpdate} onStartVisit={onStartVisit}/>
             </div>
           ))}
           {!accts.length&&<div style={{textAlign:"center",padding:40,color:"#94a3b8"}}><div style={{fontSize:36,marginBottom:8}}>📦</div><div>No stocking accounts yet.<br/>Enable "Stocking Account" on any customer to start tracking.</div></div>}
@@ -1012,11 +809,13 @@ function ReorderHistoryPanel({customer,onUpdate}){
 }
 
 // ─── CUSTOMER DETAIL MODAL ────────────────────────────────────────────────────
-function DetailModal({customer,onClose,onSave,onDelete,onPersist}){
+function DetailModal({customer,onClose,onSave,onDelete,onStartVisit}){
   const [f,setF]=useState({...customer});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   const [confirmDel,setConfirmDel]=useState(false);
-  const save=()=>{const full=f.address&&f.town?`${f.address}, ${f.town}, TX`:f.fullAddress;onSave({...f,fullAddress:full});onClose();};
+  // A changed address clears the old map pin so the Route tab looks it up again
+  const prepared=()=>{const moved=f.address!==customer.address||f.town!==customer.town;return{...f,fullAddress:f.address&&f.town?`${f.address}, ${f.town}, TX`:f.fullAddress,...(moved?{lat:null,lng:null}:{})};};
+  const save=()=>{onSave(prepared());onClose();};
   return(
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
       <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:700,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
@@ -1033,6 +832,8 @@ function DetailModal({customer,onClose,onSave,onDelete,onPersist}){
           <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
         </div>
         <div style={{padding:24}}>
+          <VisitDays customerId={customer.id}/>
+
           {/* All fields editable — name, address, phone, acct# included */}
           <div style={{marginBottom:16,padding:14,background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
             <div style={{fontWeight:700,fontSize:12,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:10}}>Core Info — Tap any field to edit</div>
@@ -1102,9 +903,10 @@ function DetailModal({customer,onClose,onSave,onDelete,onPersist}){
             <div><div style={{fontWeight:700,fontSize:13,color:"#0c4a6e"}}>📦 Stocking Account</div><div style={{fontSize:12,color:"#0369a1",marginTop:2}}>Enable to track inventory and reorder alerts</div></div>
             <button onClick={()=>set("isStocking",!f.isStocking)} style={{...btn(f.isStocking?"#16a34a":"#d1d5db",f.isStocking?"#fff":"#374151"),minWidth:64}}>{f.isStocking?"ON":"OFF"}</button>
           </div>
-          {f.isStocking&&<InvPanel customer={f} onUpdate={upd=>setF(upd)} onPersist={onPersist}/>}
+          {f.isStocking&&<InvPanel customer={f} onUpdate={upd=>setF(upd)} onStartVisit={c=>{const u={...prepared(),inventory:c.inventory};onSave(u);onStartVisit(u);}}/>}
 
-          <div style={{display:"flex",gap:10,justifyContent:"space-between",marginTop:18}}>
+          <button onClick={()=>{const u=prepared();onSave(u);onStartVisit(u);}} style={{...btn(NAPA_RED),width:"100%",padding:"13px 0",fontSize:15,marginTop:14}}>▶ Save & Start Visit</button>
+          <div style={{display:"flex",gap:10,justifyContent:"space-between",marginTop:18,flexWrap:"wrap"}}>
             <div>{!confirmDel
               ?<button onClick={()=>setConfirmDel(true)} style={{...btn("#fee2e2","#dc2626"),border:"1.5px solid #fca5a5"}}>🗑 Remove</button>
               :<div style={{display:"flex",gap:8,alignItems:"center"}}><span style={{fontSize:12,color:"#dc2626",fontWeight:600}}>Sure?</span><button onClick={()=>{onDelete(customer.id);onClose();}} style={btn("#dc2626")}>Delete</button><button onClick={()=>setConfirmDel(false)} style={btn("#f1f5f9","#374151")}>Cancel</button></div>}
@@ -1321,7 +1123,7 @@ function NeglectedAlert({customers,onSelectCustomer,onDismiss}){
 }
 
 // ─── PRE-VISIT BRIEF ─────────────────────────────────────────────────────────
-function PreVisitBrief({customer,onClose,onQuickLog}){
+function PreVisitBrief({customer,onClose,onQuickLog,onStartVisit}){
   const lastActivity=customer.lastVisit&&customer.lastCall?(customer.lastVisit>customer.lastCall?customer.lastVisit:customer.lastCall):(customer.lastVisit||customer.lastCall||"");
   const daysSince=lastActivity?Math.floor((new Date()-new Date(lastActivity+"T12:00:00"))/(1000*60*60*24)):null;
   const recentLogs=(customer.callLog||[]).slice().sort((a,b)=>b.date<a.date?-1:1).slice(0,3);
@@ -1402,81 +1204,9 @@ function PreVisitBrief({customer,onClose,onQuickLog}){
 
           {/* Actions */}
           <div style={{display:"flex",gap:8}}>
-            <button onClick={()=>{onClose();onQuickLog();}} style={{...btn(NAPA_NAVY),flex:1,padding:"11px 0",fontSize:14}}>⚡ Log This Visit</button>
+            <button onClick={()=>{onClose();onStartVisit(customer);}} style={{...btn(NAPA_RED),flex:1,padding:"11px 0",fontSize:14}}>▶ Start Visit</button>
+            <button onClick={()=>{onClose();onQuickLog();}} style={{...btn(NAPA_NAVY),flex:1,padding:"11px 0",fontSize:14}}>⚡ Quick Log</button>
             {customer.phone&&<a href={`tel:${customer.phone}`} style={{...btn("#16a34a"),textDecoration:"none",padding:"11px 16px",fontSize:14}}>📞 Call</a>}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── ROUTE PLANNER ────────────────────────────────────────────────────────────
-function RoutePlanner({customers,onClose}){
-  const [stops,setStops]=useState([]);
-  const [search,setSearch]=useState("");
-  const [saved,setSaved]=useState([]);
-  const [routeName,setRouteName]=useState("");
-  const [startFromStore,setStartFromStore]=useState(false);
-  const pool=[...customers.filter(c=>(c.name||"").toLowerCase().includes(search.toLowerCase())||(c.town||"").toLowerCase().includes(search.toLowerCase()))].sort((a,b)=>distFromStore(a)-distFromStore(b));
-  const toggle=c=>setStops(p=>p.find(s=>s.id===c.id)?p.filter(s=>s.id!==c.id):[...p,c]);
-  const moveUp=i=>{if(i===0)return;const s=[...stops];[s[i-1],s[i]]=[s[i],s[i-1]];setStops(s);};
-  const moveDown=i=>{if(i===stops.length-1)return;const s=[...stops];[s[i],s[i+1]]=[s[i+1],s[i]];setStops(s);};
-  const saveRoute=()=>{if(!routeName.trim()||!stops.length)return;setSaved(r=>[...r,{name:routeName,stops:[...stops]}]);setRouteName("");};
-  return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:840,maxHeight:"93vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
-        <div style={{background:NAPA_NAVY,padding:"20px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`3px solid ${NAPA_YELLOW}`}}>
-          <div><div style={{color:"#fff",fontWeight:800,fontSize:18}}>🗺️ Route Planner</div><div style={{color:"#64748b",fontSize:12,marginTop:2}}>Build your day — opens Google Maps with all stops loaded</div></div>
-          <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
-        </div>
-        <div style={{display:"flex",flexWrap:"wrap"}}>
-          <div style={{padding:20,borderRight:"1.5px solid #e2e8f0",flex:"1 1 300px",minWidth:0}}>
-            <div style={{fontWeight:700,fontSize:13,color:"#374151",marginBottom:8}}>Select Stops</div>
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search..." style={{...inp,marginBottom:8}}/>
-            <div style={{maxHeight:400,overflowY:"auto"}}>
-              {pool.map(c=>{const isSel=stops.find(s=>s.id===c.id);return<div key={c.id} onClick={()=>toggle(c)} style={{padding:"9px 11px",borderRadius:8,cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4,background:isSel?NAPA_YELLOW+"22":NAPA_PANEL,border:isSel?`1.5px solid ${NAPA_YELLOW}`:"1.5px solid transparent"}}>
-                <div><div style={{fontWeight:700,fontSize:13,color:"#1e293b"}}>{typeIcons[c.type]||"🏪"} {c.name}</div><div style={{fontSize:11,color:"#64748b"}}>{c.town} · {c.lat?`${distFromStore(c).toFixed(1)}mi`:c.address}</div></div>
-                <div style={{fontSize:17}}>{isSel?"✅":"⬜"}</div>
-              </div>;})}</div>
-          </div>
-          <div style={{padding:20,flex:"1 1 300px",minWidth:0}}>
-            <div style={{fontWeight:700,fontSize:13,color:"#374151",marginBottom:8}}>
-              Your Route ({stops.length} stops)
-              {stops.length>1&&<span style={{fontWeight:500,fontSize:12,color:"#64748b",marginLeft:8}}>~{stops.reduce((sum,c,i)=>sum+(i===0?(startFromStore?distMiles(NAPA_STORE.lat,NAPA_STORE.lng,c.lat||NAPA_STORE.lat,c.lng||NAPA_STORE.lng):0)+distFromStore(c):distMiles(stops[i-1].lat||NAPA_STORE.lat,stops[i-1].lng||NAPA_STORE.lng,c.lat||NAPA_STORE.lat,c.lng||NAPA_STORE.lng)),0).toFixed(0)} mi straight-line</span>}
-            </div>
-            {!stops.length&&<div style={{color:"#94a3b8",fontSize:13,textAlign:"center",padding:"36px 0"}}>Select customers on the left</div>}
-            <div style={{maxHeight:260,overflowY:"auto",marginBottom:10}}>
-              {stops.map((c,i)=>(
-                <div key={c.id} style={{padding:"7px 10px",background:"#f8fafc",borderRadius:8,marginBottom:4,display:"flex",alignItems:"center",gap:8,border:"1.5px solid #e2e8f0"}}>
-                  <span style={{fontWeight:800,fontSize:12,color:"#64748b",minWidth:18}}>{i+1}</span>
-                  <div style={{flex:1,minWidth:0}}><div style={{fontWeight:700,fontSize:12,color:"#1e293b",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{c.name}</div><div style={{fontSize:11,color:"#64748b"}}>{c.town}{c.lat?` · ${distFromStore(c).toFixed(1)}mi`:""}</div></div>
-                  <div style={{display:"flex",gap:2}}>
-                    <button onClick={()=>moveUp(i)} style={{background:"none",border:"1px solid #e2e8f0",borderRadius:4,cursor:"pointer",fontSize:10,padding:"2px 5px",color:"#64748b"}}>↑</button>
-                    <button onClick={()=>moveDown(i)} style={{background:"none",border:"1px solid #e2e8f0",borderRadius:4,cursor:"pointer",fontSize:10,padding:"2px 5px",color:"#64748b"}}>↓</button>
-                    <button onClick={()=>setStops(stops.filter(s=>s.id!==c.id))} style={{background:"none",border:"none",cursor:"pointer",fontSize:14,color:"#dc2626",fontWeight:700}}>×</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div style={{display:"flex",gap:8,marginBottom:10}}>
-              <input value={routeName} onChange={e=>setRouteName(e.target.value)} placeholder='Name (e.g. "Tuesday North")' style={{...inp,flex:1}}/>
-              <button onClick={saveRoute} style={btn("#475569")}>Save</button>
-            </div>
-            {saved.length>0&&<div style={{marginBottom:10}}>
-              <div style={{fontSize:11,fontWeight:700,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:5}}>Saved Routes</div>
-              {saved.map((r,i)=><button key={i} onClick={()=>setStops([...r.stops])} style={{display:"block",width:"100%",textAlign:"left",padding:"6px 10px",background:"#f1f5f9",border:"1px solid #e2e8f0",borderRadius:6,marginBottom:4,cursor:"pointer",fontSize:12,color:"#374151",fontWeight:600}}>📍 {r.name} ({r.stops.length} stops)</button>)}
-            </div>}
-                    {/* Start from store toggle */}
-            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"8px 12px",background:"#f0f9ff",borderRadius:8,border:"1.5px solid #bae6fd",marginBottom:10}}>
-              <div style={{fontSize:12,fontWeight:700,color:"#0c4a6e"}}>🏪 Start from NAPA Store</div>
-              <button onClick={()=>setStartFromStore(s=>!s)} style={{padding:"4px 12px",background:startFromStore?"#16a34a":"#d1d5db",color:startFromStore?"#fff":"#374151",border:"none",borderRadius:6,fontWeight:700,fontSize:12,cursor:"pointer"}}>{startFromStore?"ON":"OFF"}</button>
-            </div>
-            {startFromStore&&stops.length>0&&<div style={{fontSize:11,color:"#0369a1",marginBottom:8,padding:"6px 10px",background:"#e0f2fe",borderRadius:6}}>📍 Route starts: NAPA Auto Parts, 1333 US-377, Pilot Point TX → {stops.length} stop{stops.length!==1?"s":""}</div>}
-            <a href={stops.length?multiStopMapsUrl(startFromStore?[{fullAddress:NAPA_STORE.address},...stops]:stops):"#"} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center",padding:"13px 0",background:stops.length?"#16a34a":"#d1d5db",color:"#fff",borderRadius:10,fontWeight:800,fontSize:14,textDecoration:"none",opacity:stops.length?1:0.6,pointerEvents:stops.length?"auto":"none"}}>
-              🗺️ Open Full Route in Google Maps
-            </a>
-            {stops.length>0&&<div style={{textAlign:"center",fontSize:11,color:"#64748b",marginTop:5}}>{startFromStore?"Starts at NAPA store → ":""}{stops.length} stop{stops.length!==1?"s":""} — turn-by-turn ready</div>}
           </div>
         </div>
       </div>
@@ -1499,7 +1229,9 @@ function CRM({onSignOut}){
   const [viewMode,setViewMode]     = useState("grid");
   const [selected,setSelected]     = useState(null);
   const [showAdd,setShowAdd]       = useState(false);
-  const [showRoute,setShowRoute]   = useState(false);
+  const [tab,setTab]               = useState("accounts");
+  const [visitView,setVisitView]   = useState(null);
+  const [starting,setStarting]     = useState(false);
   const [showInv,setShowInv]       = useState(false);
   const [showPrint,setShowPrint]   = useState(false);
   const [showDash,setShowDash]     = useState(false);
@@ -1514,6 +1246,26 @@ function CRM({onSignOut}){
   const updC=useCallback(u=>{setCustomers(cs=>cs.map(c=>c.id===u.id?u:c));saveCustomer(u).catch(fail);},[fail]);
   const delC=useCallback(id=>{setCustomers(cs=>cs.filter(c=>c.id!==id));removeCustomer(id).catch(fail);},[fail]);
   const addC=useCallback(async c=>{try{const row=await insertCustomer(c);setCustomers(cs=>[...cs,row]);}catch(e){fail(e);}},[fail]);
+
+  // A visit saved some customer fields to the database; mirror them on screen
+  const syncC=useCallback(u=>setCustomers(cs=>cs.map(c=>c.id===u.id?u:c)),[]);
+  const closeAll=()=>{setSelected(null);setShowBrief(null);setShowInv(false);setShowDash(false);setShowCalls(false);};
+  const showVisit=(visit,customer)=>{closeAll();setVisitView({visit,id:customer.id});};
+  const startVisit=async customer=>{
+    if(starting)return;
+    setStarting(true);
+    try{showVisit(await openVisit(customer),customer);}
+    catch(e){console.error(e);closeAll();setDbError("Could not start the visit — "+errorText(e));window.scrollTo(0,0);}
+    finally{setStarting(false);}
+  };
+
+  // Logo = home: the full Accounts list with search and filters cleared
+  const goHome=()=>{
+    closeAll();setShowAdd(false);setShowPrint(false);setShowPromos(false);setShowQuickLog(null);setVisitView(null);
+    setTab("accounts");setActiveTab("all");setSearch("");setTownF("All Towns");setPriF("All");setStsF("");setRepF("");setSortBy("spend");
+    window.scrollTo({top:0});
+  };
+  const home={logo:NAPA_LOGO_B64,goHome};
 
   const filtered=useMemo(()=>{
     let list=activeTab==="stocking"?customers.filter(c=>c.isStocking):customers;
@@ -1550,63 +1302,15 @@ function CRM({onSignOut}){
 
   if(!loaded)return<div style={{minHeight:"100vh",background:NAPA_NAVY,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Trebuchet MS',sans-serif"}}>Loading customers…</div>;
 
-  return(
-    <div style={{fontFamily:"'Trebuchet MS','Segoe UI',sans-serif",background:NAPA_PANEL,minHeight:"100vh"}}>
-      {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
-      {onSignOut&&<div style={{textAlign:"right",padding:"4px 12px",background:NAPA_NAVY}}><button onClick={onSignOut} style={{background:"transparent",border:0,color:"#cbd5e1",fontSize:12,cursor:"pointer"}}>Sign out</button></div>}
+  const visitCustomer=visitView&&customers.find(c=>c.id===visitView.id);
+  if(visitCustomer)return<HomeContext.Provider value={home}><Visit onHome={goHome} key={visitView.visit.id} visit={visitView.visit} customer={visitCustomer} onCustomerChange={syncC} onBack={()=>{setVisitView(null);window.scrollTo(0,0);}}/></HomeContext.Provider>;
 
-      {/* ── HEADER ── */}
-      <div style={{background:NAPA_NAVY,position:"sticky",top:0,zIndex:50,borderBottom:`4px solid ${NAPA_YELLOW}`}}>
-        {/* Desktop header — single row */}
-        <div style={{display:"none",maxWidth:1440,margin:"0 auto",padding:"0 24px",height:64,alignItems:"center",justifyContent:"space-between",gap:16}} className="desktop-header">
-          <div style={{display:"flex",gap:24,alignItems:"center"}}>
-            <NapaBrand/>
-            <div style={{width:1,height:36,background:"rgba(255,255,255,0.15)"}}/>
-            {[["🏢",stats.total,"Accounts"],["✅",stats.active,"Customers"],["📅",stats.overdue>0?`${stats.overdue} overdue`:stats.followups,"Follow-ups"],["🔴",stats.reorders,"Reorders"]].map(([icon,val,label])=>(
-              <div key={label} style={{textAlign:"center"}}>
-                <div style={{color:label==="Reorders"&&stats.reorders>0?"#ef4444":label==="Follow-ups"&&stats.overdue>0?"#fbbf24":"#fff",fontWeight:800,fontSize:17,lineHeight:1}}>{icon} {val}</div>
-                <div style={{color:"#94a3b8",fontSize:11,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.05em",marginTop:3}}>{label}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{display:"flex",gap:7,alignItems:"center"}}>
-            <button onClick={()=>setShowDash(true)}   style={{...btn(NAPA_YELLOW,NAPA_NAVY),fontSize:12,padding:"8px 14px",fontWeight:800}}>📊 Dashboard</button>
-            <button onClick={()=>setShowCalls(true)}  style={{...btn(stats.overdue>0?"#f59e0b":NAPA_YELLOW,NAPA_NAVY),fontSize:12,padding:"8px 14px",fontWeight:800}}>📋 Call List{stats.overdue>0?` (${stats.overdue})`:""}</button>
-            <button onClick={()=>setShowPromos(true)} style={{...btn("#f97316"),fontSize:12,padding:"8px 14px",fontWeight:800}}>🏷️ Promos</button>
-            <button onClick={()=>setShowRoute(true)}  style={{...btn(NAPA_YELLOW,NAPA_NAVY),fontSize:12,padding:"8px 14px",fontWeight:800}}>🗺️ Route</button>
-            <button onClick={()=>setShowInv(true)}    style={{...btn(stats.reorders>0?NAPA_RED:NAPA_YELLOW,stats.reorders>0?"#fff":NAPA_NAVY),fontSize:12,padding:"8px 14px",fontWeight:800}}>📦 Inventory{stats.reorders>0?` (${stats.reorders})`:""}</button>
-            <button onClick={()=>setShowAdd(true)}    style={{...btn(NAPA_RED),fontSize:12,padding:"8px 14px",fontWeight:800}}>➕ Add</button>
-          </div>
-        </div>
-        {/* Mobile header — two rows */}
-        <div style={{padding:"10px 14px 8px"}} className="mobile-header">
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-            <NapaBrand/>
-          </div>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-            {[["🏢",stats.total,"Accounts"],["✅",stats.active,"Customers"],["📅",stats.overdue>0?stats.overdue:stats.followups,"Follow-ups"],["🔴",stats.reorders,"Reorders"]].map(([icon,val,label])=>(
-              <div key={label} style={{textAlign:"center"}}>
-                <div style={{color:label==="Reorders"&&stats.reorders>0?"#ef4444":label==="Follow-ups"&&stats.overdue>0?"#fbbf24":"#fff",fontWeight:800,fontSize:15,lineHeight:1}}>{icon} {val}</div>
-                <div style={{color:"#94a3b8",fontSize:10,fontWeight:600,textTransform:"uppercase",marginTop:3}}>{label}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr 1fr",gap:4}}>
-            <button onClick={()=>setShowDash(true)}   style={{...btn(NAPA_YELLOW,NAPA_NAVY),fontSize:10,padding:"7px 2px",textAlign:"center",fontWeight:800}}>📊<br/>Dash</button>
-            <button onClick={()=>setShowCalls(true)}  style={{...btn(stats.overdue>0?"#f59e0b":NAPA_YELLOW,NAPA_NAVY),fontSize:10,padding:"7px 2px",textAlign:"center",fontWeight:800}}>📋<br/>Calls</button>
-            <button onClick={()=>setShowPromos(true)} style={{...btn("#f97316"),fontSize:10,padding:"7px 2px",textAlign:"center",fontWeight:800}}>🏷️<br/>Promos</button>
-            <button onClick={()=>setShowRoute(true)}  style={{...btn(NAPA_YELLOW,NAPA_NAVY),fontSize:10,padding:"7px 2px",textAlign:"center",fontWeight:800}}>🗺️<br/>Route</button>
-            <button onClick={()=>setShowInv(true)}    style={{...btn(stats.reorders>0?NAPA_RED:NAPA_YELLOW,stats.reorders>0?"#fff":NAPA_NAVY),fontSize:10,padding:"7px 2px",textAlign:"center",fontWeight:800}}>📦<br/>Inv{stats.reorders>0?` ${stats.reorders}`:""}</button>
-            <button onClick={()=>setShowAdd(true)}    style={{...btn(NAPA_RED),fontSize:10,padding:"7px 2px",textAlign:"center",fontWeight:800}}>➕<br/>Add</button>
-          </div>
-        </div>
-      </div>
-      <style>{`
-        @media (min-width: 640px) {
-          .desktop-header { display: flex !important; }
-          .mobile-header { display: none !important; }
-        }
-      `}</style>
+  return(
+    <HomeContext.Provider value={home}>
+    <div style={{fontFamily:"'Trebuchet MS','Segoe UI',sans-serif",background:NAPA_PANEL,minHeight:"100vh",paddingBottom:80}}>
+      {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
+      {tab==="accounts"&&<>
+      <AccountsHeader overdue={stats.overdue} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>
 
       {/* ── TABS ── */}
       <div style={{background:"#fff",borderBottom:"1px solid #e2e8f0",padding:"0 24px"}}>
@@ -1687,7 +1391,8 @@ function CRM({onSignOut}){
                 {/* Quick actions */}
                 <div style={{marginTop:8,display:"flex",gap:5}} onClick={e=>e.stopPropagation()}>
                   <button onClick={e=>{e.stopPropagation();setShowBrief(c);}} style={{flex:1,padding:"5px 0",background:"#f0f9ff",border:"1.5px solid #bae6fd",borderRadius:7,fontSize:11,fontWeight:700,color:"#0369a1",cursor:"pointer"}}>📋 Brief</button>
-                  <button onClick={e=>{e.stopPropagation();setShowQuickLog(c);}} style={{flex:1,padding:"5px 0",background:"#f0fdf4",border:"1.5px solid #bbf7d0",borderRadius:7,fontSize:11,fontWeight:700,color:"#16a34a",cursor:"pointer"}}>⚡ Log Visit</button>
+                  <button disabled={starting} onClick={e=>{e.stopPropagation();startVisit(c);}} style={{flex:1,padding:"5px 0",background:NAPA_RED,border:`1.5px solid ${NAPA_RED}`,borderRadius:7,fontSize:11,fontWeight:700,color:"#fff",cursor:"pointer"}}>▶ Visit</button>
+                  <button onClick={e=>{e.stopPropagation();setShowQuickLog(c);}} style={{flex:1,padding:"5px 0",background:"#f0fdf4",border:"1.5px solid #bbf7d0",borderRadius:7,fontSize:11,fontWeight:700,color:"#16a34a",cursor:"pointer"}}>⚡ Quick Log</button>
                 </div>
               </div>;
             })}
@@ -1728,18 +1433,24 @@ function CRM({onSignOut}){
         {!filtered.length&&<div style={{textAlign:"center",padding:60,color:"#94a3b8"}}><div style={{fontSize:40,marginBottom:12}}>🔍</div><div style={{fontWeight:700,fontSize:18}}>No accounts found</div><div style={{fontSize:14,marginTop:4}}>Try adjusting your filters</div></div>}
       </div>
 
+      </>}
+
+      {tab==="route"&&<RouteTab customers={customers} home={NAPA_STORE} tiers={SPEND_TIERS} tierOf={getSpendTier} busy={starting} onStartVisit={startVisit} onOpenVisit={showVisit} onOpenCustomer={setSelected} onCustomerChange={syncC}/>}
+      {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
+      <BottomNav tab={tab} setTab={setTab}/>
+
       {/* ── MODALS ── */}
-      {selected   &&<DetailModal customer={selected} onClose={()=>setSelected(null)} onSave={c=>{updC(c);setSelected(null);}} onPersist={updC} onDelete={id=>{delC(id);setSelected(null);}}/>}
+      {selected   &&<DetailModal customer={selected} onClose={()=>setSelected(null)} onSave={c=>{updC(c);setSelected(null);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);}}/>}
       {showAdd    &&<AddModal    onClose={()=>setShowAdd(false)}  onAdd={addC}/>}
-      {showRoute  &&<RoutePlanner customers={customers}           onClose={()=>setShowRoute(false)}/>}
-      {showInv    &&<InvDash     customers={customers} onUpdate={updC} onClose={()=>setShowInv(false)} onPrint={()=>{setShowInv(false);setShowPrint(true);}}/>}
+      {showInv    &&<InvDash     customers={customers} onUpdate={updC} onClose={()=>setShowInv(false)} onPrint={()=>{setShowInv(false);setShowPrint(true);}} onStartVisit={startVisit}/>}
       {showPrint  &&<InvPrintModal customers={customers}          onClose={()=>setShowPrint(false)}/>}
       {showDash   &&<Dashboard   customers={customers} onClose={()=>setShowDash(false)} onSelectCustomer={c=>{setSelected(c);}}/>}
       {showCalls  &&<WeeklyCallList customers={customers} onClose={()=>setShowCalls(false)} onSelectCustomer={c=>{setSelected(c);}}/>}
       {showPromos &&<ActivePromotions onClose={()=>setShowPromos(false)}/>}
-      {showBrief  &&<PreVisitBrief customer={showBrief} onClose={()=>setShowBrief(null)} onQuickLog={()=>{setShowQuickLog(showBrief);setShowBrief(null);}}/>}
+      {showBrief  &&<PreVisitBrief onStartVisit={startVisit} customer={showBrief} onClose={()=>setShowBrief(null)} onQuickLog={()=>{setShowQuickLog(showBrief);setShowBrief(null);}}/>}
       {showQuickLog&&<QuickVisitLog customer={showQuickLog} onSave={c=>{updC(c);}} onClose={()=>setShowQuickLog(null)}/>}
     </div>
+    </HomeContext.Provider>
   );
 }
 
