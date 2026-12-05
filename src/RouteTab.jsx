@@ -3,7 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { supabase } from "./supabase";
 import { patchCustomer } from "./visitsDb";
-import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column } from "./ui";
+import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, WEEK, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column } from "./ui";
 
 const hasPin = (c, home) => !!(c.lat && c.lng) && !(Math.abs(c.lat - home.lat) < 0.00001 && Math.abs(c.lng - home.lng) < 0.00001);
 const destination = (c) => c.fullAddress || (c.address ? [c.address, c.town, "TX"].filter(Boolean).join(", ") : [c.name, c.town, "TX"].filter(Boolean).join(", "));
@@ -92,7 +92,7 @@ function useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule) 
 
 export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit, onOpenVisit, onOpenCustomer, onCustomerChange, busy }) {
   const [view, setView] = useState("route");
-  const [day, setDay] = useState(() => DAYS[new Date().getDay()]);
+  const [day, setDay] = useState(() => (new Date().getDay() === 0 ? "Mon" : DAYS[new Date().getDay()])); // Sunday shows Monday
   const [schedule, setSchedule] = useState(null); // customer_id -> row
   const [changes, setChanges] = useState({}); // customer_id -> included, for planDate
   const [todays, setTodays] = useState({});
@@ -117,7 +117,11 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
     for (const r of v.data) if (!map[r.customer_id] || (map[r.customer_id].status === "completed" && r.status !== "completed")) map[r.customer_id] = r;
     setTodays(map);
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    window.addEventListener("schedule-changed", load); // days changed on a customer's detail screen
+    return () => window.removeEventListener("schedule-changed", load);
+  }, [load]);
 
   useEffect(() => {
     let live = true;
@@ -193,7 +197,7 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
         <Chip active={view === "all"} color={RED} onClick={() => setView("all")}>All Customers Map</Chip>
       </div>
       {view === "route" && <div style={{ display: "flex", gap: 6, padding: "10px 12px 0", overflowX: "auto" }}>
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <Chip key={d} active={day === d} onClick={() => { setDay(d); setReorder(false); }}>{d === DAYS[new Date().getDay()] ? `${d} (today)` : d}</Chip>)}
+        {WEEK.map((d) => <Chip key={d} active={day === d} onClick={() => { setDay(d); setReorder(false); }}>{d === DAYS[new Date().getDay()] ? `${d} (today)` : d}</Chip>)}
       </div>}
       <ErrorBox error={error} onRetry={load} />
       <MapView pins={pins} home={home} line={view === "route"} onPin={onPin} />

@@ -5,6 +5,7 @@ import { loadCustomers, saveCustomer, insertCustomer, removeCustomer } from "./d
 import Visit from "./Visit";
 import VisitLog from "./VisitLog";
 import RouteTab from "./RouteTab";
+import VisitDays from "./VisitDays";
 import { openVisit } from "./visitsDb";
 import { BottomNav, isoDate, errorText } from "./ui";
 
@@ -836,6 +837,8 @@ function DetailModal({customer,onClose,onSave,onDelete,onStartVisit}){
           <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
         </div>
         <div style={{padding:24}}>
+          <VisitDays customerId={customer.id}/>
+
           {/* All fields editable — name, address, phone, acct# included */}
           <div style={{marginBottom:16,padding:14,background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
             <div style={{fontWeight:700,fontSize:12,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:10}}>Core Info — Tap any field to edit</div>

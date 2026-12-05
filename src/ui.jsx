@@ -10,6 +10,7 @@ export const GRAY = "#64748b";
 export const LINE = "#dde5f4";
 export const FONT = "'Trebuchet MS','Segoe UI',sans-serif";
 
+export const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; // closed Sundays
 export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // Local calendar date (not UTC), so an evening visit stays on today
 export const isoDate = (d = new Date()) =>
