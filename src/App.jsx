@@ -9,6 +9,7 @@ import VisitDays from "./VisitDays";
 import { openVisit } from "./visitsDb";
 import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
 import AccountsHeader from "./AccountsHeader";
+import AppMenu from "./AppMenu";
 import CustomerCard from "./CustomerCard";
 import useVisitDays from "./useVisitDays";
 import usePhoneBack from "./usePhoneBack";
@@ -1317,11 +1318,13 @@ function CRM({onSignOut}){
   const visitCustomer=visitView&&customers.find(c=>c.id===visitView.id);
   if(visitCustomer)return<HomeContext.Provider value={home}><Visit onHome={goHome} key={visitView.visit.id} visit={visitView.visit} customer={visitCustomer} onCustomerChange={syncC} onBack={()=>{setVisitView(null);window.scrollTo(0,0);}}/></HomeContext.Provider>;
 
+  const menu=<AppMenu overdue={stats.overdue} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>;
+
   return(
-    <HomeContext.Provider value={home}>
+    <HomeContext.Provider value={{goHome,menu}}>
     <div style={{fontFamily:"'Trebuchet MS','Segoe UI',sans-serif",background:NAPA_PANEL,minHeight:"100vh",paddingBottom:80}}>
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
-      {(tab==="home"||tab==="accounts")&&<AccountsHeader overdue={stats.overdue} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>}
+      {(tab==="home"||tab==="accounts")&&<AccountsHeader/>}
 
       {tab==="home"&&<Home overdue={stats.overdue} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
         {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}

@@ -47,9 +47,13 @@ export function HomeLogo({ onClick }) {
 }
 
 export function Header({ title, subtitle, onBack, onHome, right }) {
+  const { menu } = useContext(HomeContext);
   return (
     <div style={{ position: "sticky", top: 0, zIndex: 20, background: NAVY, color: "#fff", borderBottom: `4px solid ${YELLOW}`, padding: "calc(env(safe-area-inset-top) + 9px) 12px 9px" }}>
-      <HomeLogo onClick={onHome} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <HomeLogo onClick={onHome} />
+        {menu}
+      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
         {onBack && <button onClick={onBack} aria-label="Back" style={{ background: "rgba(255,255,255,.15)", border: 0, color: "#fff", fontSize: 22, width: 38, height: 38, borderRadius: 10, cursor: "pointer" }}>‹</button>}
         <div style={{ flex: 1, minWidth: 0 }}>
