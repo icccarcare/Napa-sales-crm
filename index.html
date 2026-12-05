@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NAPA Sales CRM</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; }
+      /* iPhones zoom the whole page when a box with text under 16px is tapped */
+      @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+      input[type="date"], input[type="month"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 40px; background: #fff; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

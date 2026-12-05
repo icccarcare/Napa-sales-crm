@@ -939,8 +939,8 @@ function QuickVisitLog({customer,onSave,onClose}){
     onClose();
   };
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.65)",zIndex:300,display:"flex",alignItems:"flex-end",justifyContent:"center",padding:0}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
-      <div style={{background:"#fff",borderRadius:"20px 20px 0 0",width:"100%",maxWidth:560,padding:24,paddingBottom:32,boxShadow:"0 -8px 40px rgba(0,0,0,0.25)"}}>
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.65)",zIndex:300,display:"flex",alignItems:"flex-start",justifyContent:"center",padding:"calc(env(safe-area-inset-top) + 10px) 10px 10px"}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,maxHeight:"100%",overflowY:"auto",padding:16,boxShadow:"0 -8px 40px rgba(0,0,0,0.25)"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
           <div>
             <div style={{fontWeight:800,fontSize:16,color:NAPA_NAVY}}>⚡ Quick Visit Log</div>
@@ -952,9 +952,9 @@ function QuickVisitLog({customer,onSave,onClose}){
           <label style={lbl}>Visit Notes</label>
           <textarea value={note} onChange={e=>setNote(e.target.value)} autoFocus rows={3}
             placeholder="Quick note — what was discussed, what they need, any wins..."
-            style={{...inp,resize:"none",fontSize:14}}/>
+            style={{...inp,resize:"none",fontSize:16,fontFamily:"inherit"}}/>
         </div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:18}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:14}}>
           <div>
             <label style={lbl}>Visit Date</label>
             <input type="date" value={visitDate} onChange={e=>setVisitDate(e.target.value)} style={inp}/>
