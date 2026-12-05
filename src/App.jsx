@@ -9,6 +9,8 @@ import VisitDays from "./VisitDays";
 import { openVisit } from "./visitsDb";
 import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
 import AccountsHeader from "./AccountsHeader";
+import Home from "./Home";
+import printLogo from "./assets/printLogo";
 
 // ─── SPEND TIERS ─────────────────────────────────────────────────────────────
 // Tiers are based on average monthly sales (last 6 full months). The database
@@ -117,8 +119,6 @@ function SpendBadge({spend}){const t=getSpendTier(spend);return<span style={{bac
 function AddrLink({addr,style={}}){if(!addr)return<span style={{color:"#9ca3af"}}>—</span>;return<a href={mapsUrl(addr)} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{color:"#2563eb",fontSize:13,fontWeight:500,textDecoration:"none",display:"inline-flex",alignItems:"center",gap:3,...style}} onMouseEnter={e=>e.currentTarget.style.textDecoration="underline"} onMouseLeave={e=>e.currentTarget.style.textDecoration="none"}>📍 {addr}</a>;}
 function Fld({label,children}){return<div><label style={lbl}>{label}</label>{children}</div>;}
 
-// ─── NAPA LOGO / BRAND MARK ───────────────────────────────────────────────────
-const NAPA_LOGO_B64 = "data:image/png;base64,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";
 // ─── INVENTORY PANEL ──────────────────────────────────────────────────────────
 const INV_CATEGORIES = ["Air Filters","Batteries","Cabin Air Filters","Chemicals","Consumables","Fuel Filters","Oil Filters","Other","Wiper Blades"];
 
@@ -270,7 +270,7 @@ function InvPrintModal({customers,onClose}){
       @media print{button{display:none;}}
     </style></head><body>
     <div class="header">
-      <div><img src="${NAPA_LOGO_B64}" alt="NAPA" style="height:52px;width:auto"/></div>
+      <div><img src="${printLogo}" alt="Pilot Point Auto Parts NAPA" style="width:300px;max-width:100%"/></div>
       <div style="text-align:right">
         <h2>Stocking Account Reorder Sheet</h2>
         <div class="meta">NAPA Auto Parts — North Texas Territory</div>
@@ -1099,7 +1099,7 @@ function NeglectedAlert({customers,onSelectCustomer,onDismiss}){
   });
   if(!neglected.length)return null;
   return(
-    <div style={{margin:"0 24px 12px",background:"#fff7ed",border:"1.5px solid #f97316",borderRadius:12,overflow:"hidden"}}>
+    <div style={{margin:"0 12px 12px",background:"#fff7ed",border:"1.5px solid #f97316",borderRadius:12,overflow:"hidden"}}>
       <div style={{background:"#ea580c",padding:"10px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
         <div style={{color:"#fff",fontWeight:800,fontSize:13}}>⚠️ {neglected.length} Customer{neglected.length!==1?"s":""} Not Contacted in 60+ Days</div>
         <button onClick={onDismiss} style={{background:"none",border:"none",color:"rgba(255,255,255,0.7)",cursor:"pointer",fontSize:16,fontWeight:700}}>✕</button>
@@ -1229,7 +1229,7 @@ function CRM({onSignOut}){
   const [viewMode,setViewMode]     = useState("grid");
   const [selected,setSelected]     = useState(null);
   const [showAdd,setShowAdd]       = useState(false);
-  const [tab,setTab]               = useState("accounts");
+  const [tab,setTab]               = useState("home");
   const [visitView,setVisitView]   = useState(null);
   const [starting,setStarting]     = useState(false);
   const [showInv,setShowInv]       = useState(false);
@@ -1259,13 +1259,13 @@ function CRM({onSignOut}){
     finally{setStarting(false);}
   };
 
-  // Logo = home: the full Accounts list with search and filters cleared
+  // Logo = Home page; the Accounts list starts fresh next time
   const goHome=()=>{
     closeAll();setShowAdd(false);setShowPrint(false);setShowPromos(false);setShowQuickLog(null);setVisitView(null);
-    setTab("accounts");setActiveTab("all");setSearch("");setTownF("All Towns");setPriF("All");setStsF("");setRepF("");setSortBy("spend");
+    setTab("home");setActiveTab("all");setSearch("");setTownF("All Towns");setPriF("All");setStsF("");setRepF("");setSortBy("spend");
     window.scrollTo({top:0});
   };
-  const home={logo:NAPA_LOGO_B64,goHome};
+  const home={goHome};
 
   const filtered=useMemo(()=>{
     let list=activeTab==="stocking"?customers.filter(c=>c.isStocking):customers;
@@ -1309,8 +1309,13 @@ function CRM({onSignOut}){
     <HomeContext.Provider value={home}>
     <div style={{fontFamily:"'Trebuchet MS','Segoe UI',sans-serif",background:NAPA_PANEL,minHeight:"100vh",paddingBottom:80}}>
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
+      {(tab==="home"||tab==="accounts")&&<AccountsHeader overdue={stats.overdue} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>}
+
+      {tab==="home"&&<Home overdue={stats.overdue} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
+        {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}
+      </Home>}
+
       {tab==="accounts"&&<>
-      <AccountsHeader overdue={stats.overdue} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>
 
       {/* ── TABS ── */}
       <div style={{background:"#fff",borderBottom:"1px solid #e2e8f0",padding:"0 24px"}}>
@@ -1354,8 +1359,6 @@ function CRM({onSignOut}){
         </div>
       </div>
 
-      {/* ── NEGLECTED ACCOUNTS ALERT ── */}
-      {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}
 
       {/* ── CONTENT ── */}
       <div style={{maxWidth:1440,margin:"0 auto",padding:"16px 24px"}}>
