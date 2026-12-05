@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { NAVY, RED, YELLOW, HomeLogo } from "./ui";
 
-// Slim home header: logo on the left, Add and Menu on the right
+// Slim home header: logo on the left, Menu on the right
 export default function AccountsHeader({ overdue, onAdd, onDashboard, onCalls, onPromos, onInventory, onSignOut }) {
   const [open, setOpen] = useState(false);
   const pick = (action) => () => { setOpen(false); action(); };
   const button = { padding: "10px 14px", borderRadius: 8, border: 0, fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" };
   const badge = <span style={{ background: RED, color: "#fff", borderRadius: 20, padding: "1px 7px", fontSize: 12, marginLeft: 8 }}>{overdue}</span>;
-  const items = [["📊", "Dashboard", onDashboard], ["📋", "Call List", onCalls], ["🏷️", "Promos", onPromos], ["📦", "Inventory", onInventory]];
+  const items = [["＋", "Add customer", onAdd], ["📊", "Dashboard", onDashboard], ["📋", "Call List", onCalls], ["🏷️", "Promos", onPromos], ["📦", "Inventory", onInventory]];
   if (onSignOut) items.push(["🚪", "Sign out", onSignOut]);
 
   return (
@@ -15,7 +15,6 @@ export default function AccountsHeader({ overdue, onAdd, onDashboard, onCalls, o
       <div style={{ maxWidth: 1440, margin: "0 auto", padding: "calc(env(safe-area-inset-top) + 9px) 14px 9px", display: "flex", alignItems: "center", gap: 8 }}>
         <HomeLogo />
         <div style={{ flex: 1 }} />
-        <button onClick={onAdd} style={{ ...button, background: RED, color: "#fff" }}>＋ Add</button>
         <div style={{ position: "relative" }}>
           <button onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ ...button, background: YELLOW, color: NAVY }}>☰ Menu{overdue > 0 && badge}</button>
           {open && <>

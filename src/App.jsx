@@ -9,6 +9,9 @@ import VisitDays from "./VisitDays";
 import { openVisit } from "./visitsDb";
 import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
 import AccountsHeader from "./AccountsHeader";
+import CustomerCard from "./CustomerCard";
+import useVisitDays from "./useVisitDays";
+import usePhoneBack from "./usePhoneBack";
 import Home from "./Home";
 import printLogo from "./assets/printLogo";
 
@@ -70,10 +73,10 @@ const PRIORITIES = ["High","Medium","Low"];
 const townsOf = cs => ["All Towns",...Array.from(new Set(cs.map(c=>c.town).filter(Boolean))).sort()];
 
 // ─── NAPA BRAND PALETTE ───────────────────────────────────────────────────────
-const NAPA_NAVY   = "#081d63";  // management report navy
+const NAPA_NAVY   = "#0A0094";  // NAPA blue (PMS 2738 C)
 const NAPA_BLUE   = "#092a91";  // secondary navy accent
 const NAPA_RED    = "#cc0000";  // NAPA red
-const NAPA_YELLOW = "#ffc928";  // NAPA yellow
+const NAPA_YELLOW = "#FFC836";  // NAPA gold (PMS 123 C)
 const NAPA_PANEL  = "#f3f6fb";  // light panel
 const NAPA_BODY   = "#2a3550";  // body text
 
@@ -1266,6 +1269,15 @@ function CRM({onSignOut}){
     window.scrollTo({top:0});
   };
   const home={goHome};
+  const visitDays=useVisitDays();
+  const overlay=!!(selected||showAdd||showInv||showPrint||showDash||showCalls||showPromos||showBrief||showQuickLog);
+  usePhoneBack(overlay||!!visitView||tab!=="home",[tab,overlay,visitView?.visit.id].join("|"),()=>{
+    if(overlay){closeAll();setShowAdd(false);setShowPrint(false);setShowPromos(false);setShowQuickLog(null);}
+    else if(visitView)setVisitView(null);
+    else if(tab!=="home")goHome();
+    else return false;
+    return true;
+  });
 
   const filtered=useMemo(()=>{
     let list=activeTab==="stocking"?customers.filter(c=>c.isStocking):customers;
@@ -1365,39 +1377,12 @@ function CRM({onSignOut}){
         {viewMode==="grid"?(
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(298px,1fr))",gap:13}}>
             {filtered.map(c=>{
-              const t=getSpendTier(c.monthlySpend);
               const days=daysUntil(c.nextFollowUp);
               const isOverdue=days!==null&&days<0;
-              return<div key={c.id} onClick={()=>setSelected(c)} style={{background:"#fff",borderRadius:12,padding:16,cursor:"pointer",border:"1.5px solid #dde5f4",borderLeft:`4px solid ${t.dot}`,boxShadow:"0 1px 4px rgba(8,29,99,0.07)",transition:"all 0.15s"}}
-                onMouseEnter={e=>{e.currentTarget.style.boxShadow="0 6px 16px rgba(0,0,0,0.1)";e.currentTarget.style.transform="translateY(-1px)";}}
-                onMouseLeave={e=>{e.currentTarget.style.boxShadow="0 1px 3px rgba(0,0,0,0.05)";e.currentTarget.style.transform="none";}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
-                  <div style={{fontSize:22}}>{typeIcons[c.type]||"🏪"}</div>
-                  <div style={{display:"flex",gap:4,flexWrap:"wrap",justifyContent:"flex-end"}}>
-                    <PriBadge p={c.priority}/>{c.status&&<StsBadge s={c.status}/>}
-                    {c.isStocking&&<span style={{background:NAPA_YELLOW+"33",color:NAPA_NAVY,border:`1px solid ${NAPA_YELLOW}`,padding:"2px 6px",borderRadius:20,fontSize:10,fontWeight:700}}>📦</span>}
-                  </div>
-                </div>
-                <div style={{fontWeight:800,fontSize:14,color:"#1e293b",marginBottom:2,lineHeight:1.3}}>{c.name}</div>
-                <div style={{fontSize:11,color:"#64748b",fontWeight:600,marginBottom:5}}>{c.town} · {c.type}{c.acctNum?` · #${c.acctNum}`:""}{c.lat?<span style={{marginLeft:6,color:"#94a3b8",fontWeight:500}}>📍 {distFromStore(c).toFixed(1)}mi</span>:null}</div>
-                <AddrLink addr={c.fullAddress||c.address} style={{fontSize:12,marginBottom:5,display:"block"}}/>
-                {c.contact&&<div style={{fontSize:12,color:"#475569",marginBottom:4}}>👤 {c.contact}</div>}
-                {c.phone&&<a href={`tel:${c.phone}`} onClick={e=>e.stopPropagation()} style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:12,color:"#16a34a",fontWeight:700,textDecoration:"none",marginBottom:4,background:"#f0fdf4",padding:"3px 8px",borderRadius:20,border:"1px solid #bbf7d0"}}>📞 {c.phone}</a>}
-                {c.competitor&&<div style={{fontSize:11,color:"#dc2626",fontWeight:600,marginBottom:3}}>⚡ vs {c.competitor}</div>}
-                {c.notes&&<div style={{fontSize:12,color:"#64748b",marginBottom:8,lineHeight:1.4,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{c.notes}</div>}
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",paddingTop:8,borderTop:"1px solid #f1f5f9"}}>
-                  <SpendBadge spend={c.monthlySpend}/>
-                  {c.rating?<span style={{fontSize:12,color:"#f59e0b",fontWeight:700}}>★ {c.rating}</span>:<span style={{fontSize:12,color:"#d1d5db"}}>No rating</span>}
-                </div>
-                {c.nextFollowUp&&<div style={{marginTop:7,padding:"4px 8px",background:isOverdue?"#fee2e2":"#fef3c7",borderRadius:6,fontSize:11,color:isOverdue?"#991b1b":"#92400e",fontWeight:600}}>{isOverdue?`⚠️ Overdue: ${formatDate(c.nextFollowUp)}`:`📅 Follow-up: ${formatDate(c.nextFollowUp)}`}</div>}
-                {c.isStocking&&(c.inventory||[]).some(i=>i.currentStock<i.parLevel)&&<div style={{marginTop:5,padding:"4px 8px",background:"#fee2e2",borderRadius:6,fontSize:11,color:"#991b1b",fontWeight:700}}>🔴 Inventory reorder needed</div>}
-                {/* Quick actions */}
-                <div style={{marginTop:8,display:"flex",gap:5}} onClick={e=>e.stopPropagation()}>
-                  <button onClick={e=>{e.stopPropagation();setShowBrief(c);}} style={{flex:1,padding:"5px 0",background:"#f0f9ff",border:"1.5px solid #bae6fd",borderRadius:7,fontSize:11,fontWeight:700,color:"#0369a1",cursor:"pointer"}}>📋 Brief</button>
-                  <button disabled={starting} onClick={e=>{e.stopPropagation();startVisit(c);}} style={{flex:1,padding:"5px 0",background:NAPA_RED,border:`1.5px solid ${NAPA_RED}`,borderRadius:7,fontSize:11,fontWeight:700,color:"#fff",cursor:"pointer"}}>▶ Visit</button>
-                  <button onClick={e=>{e.stopPropagation();setShowQuickLog(c);}} style={{flex:1,padding:"5px 0",background:"#f0fdf4",border:"1.5px solid #bbf7d0",borderRadius:7,fontSize:11,fontWeight:700,color:"#16a34a",cursor:"pointer"}}>⚡ Quick Log</button>
-                </div>
-              </div>;
+              return<CustomerCard key={c.id} c={c} days={visitDays[c.id]||[]} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>}
+                followUp={c.nextFollowUp?{overdue:isOverdue,text:`${isOverdue?"Overdue":"Follow-up"}: ${formatDate(c.nextFollowUp)}`}:null}
+                reorder={c.isStocking&&(c.inventory||[]).some(i=>i.currentStock<i.parLevel)} mapLink={mapsUrl(c.fullAddress||c.address)} distance={c.lat?`${distFromStore(c).toFixed(1)} mi`:null}
+                busy={starting} onOpen={()=>setSelected(c)} onBrief={()=>setShowBrief(c)} onLog={()=>setShowQuickLog(c)} onVisit={()=>startVisit(c)}/>;
             })}
           </div>
         ):(

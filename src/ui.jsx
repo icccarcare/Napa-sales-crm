@@ -1,9 +1,9 @@
 import { createContext, useContext } from "react";
 import logo from "./assets/logo.png";
 
-export const NAVY = "#081d63";
+export const NAVY = "#0A0094";
 export const RED = "#cc0000";
-export const YELLOW = "#ffc928";
+export const YELLOW = "#FFC836";
 export const PANEL = "#f3f6fb";
 export const BODY = "#2a3550";
 export const GOLD_LIGHT = "#fff4d1";

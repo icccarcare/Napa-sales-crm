@@ -68,6 +68,15 @@ export default function Home({ overdue, onRoute, onCalls, children }) {
 
   return (
     <div style={{ ...column, paddingBottom: 12 }}>
+      <div style={{ padding: "14px 14px 0", fontWeight: 800, color: NAVY, fontSize: 17 }}>My day</div>
+      <div style={{ display: "flex", gap: 10, padding: "0 12px" }}>
+        {[["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute], ["Overdue follow-ups", overdue, "tap for call list", onCalls]].map(([t, v, s, go]) => (
+          <button key={t} onClick={go} style={{ ...cardStyle, margin: "10px 0 0", flex: 1, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+            <div style={label}>{t}</div><div style={big}>{v}</div><div style={sub}>{s}</div>
+          </button>
+        ))}
+      </div>
+      <div style={{ marginTop: 12 }}>{children}</div>
       <div style={{ padding: "14px 14px 0" }}>
         <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{fmtDate(today)}</div>
         {report && <div style={{ display: "inline-block", marginTop: 6, background: GOLD_LIGHT, borderRadius: 8, padding: "5px 10px", fontSize: 13, fontWeight: 800, color: NAVY }}>Sales numbers as of {fmtDate(report.report_date)}</div>}
@@ -119,15 +128,6 @@ export default function Home({ overdue, onRoute, onCalls, children }) {
         </div>}
       </>}
 
-      <div style={{ padding: "18px 14px 0", fontWeight: 800, color: NAVY, fontSize: 17 }}>My day</div>
-      <div style={{ display: "flex", gap: 10, padding: "0 12px" }}>
-        {[["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute], ["Overdue follow-ups", overdue, "tap for call list", onCalls]].map(([t, v, s, go]) => (
-          <button key={t} onClick={go} style={{ ...cardStyle, margin: "10px 0 0", flex: 1, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
-            <div style={label}>{t}</div><div style={big}>{v}</div><div style={sub}>{s}</div>
-          </button>
-        ))}
-      </div>
-      <div style={{ marginTop: 12 }}>{children}</div>
     </div>
   );
 }
