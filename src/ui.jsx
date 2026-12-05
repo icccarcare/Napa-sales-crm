@@ -1,3 +1,5 @@
+import { createContext, useContext } from "react";
+
 export const NAVY = "#081d63";
 export const RED = "#cc0000";
 export const YELLOW = "#ffc928";
@@ -31,9 +33,22 @@ export function errorText(e) {
   return m;
 }
 
-export function Header({ title, subtitle, onBack, right }) {
+// Supplies the logo and the "go home" action to every screen header
+export const HomeContext = createContext({ logo: "", goHome: () => {} });
+
+export function HomeLogo({ onClick }) {
+  const { logo, goHome } = useContext(HomeContext);
+  return (
+    <button onClick={onClick || goHome} aria-label="Home" title="Home" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", flexShrink: 0, display: "flex" }}>
+      <img src={logo} alt="NAPA" style={{ height: 40, width: "auto" }} />
+    </button>
+  );
+}
+
+export function Header({ title, subtitle, onBack, onHome, right }) {
   return (
     <div style={{ position: "sticky", top: 0, zIndex: 20, background: NAVY, color: "#fff", borderBottom: `4px solid ${YELLOW}`, padding: "calc(env(safe-area-inset-top) + 10px) 12px 10px", display: "flex", alignItems: "center", gap: 10 }}>
+      <HomeLogo onClick={onHome} />
       {onBack && <button onClick={onBack} aria-label="Back" style={{ background: "rgba(255,255,255,.15)", border: 0, color: "#fff", fontSize: 24, width: 42, height: 42, borderRadius: 10, cursor: "pointer" }}>‹</button>}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 800, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>

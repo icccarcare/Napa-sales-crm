@@ -5,7 +5,7 @@ import { NAVY, RED, YELLOW, PANEL, BODY, GOLD_LIGHT, GREEN, GREEN_LIGHT, GRAY, L
 const REORDER_EMAIL = "pilotpointautoparts@gmail.com";
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export default function Visit({ visit: initial, customer, onBack, onCustomerChange }) {
+export default function Visit({ visit: initial, customer, onBack, onHome, onCustomerChange }) {
   const [visit, setVisit] = useState(initial);
   const [rows, setRows] = useState(null); // item_id -> saved visit row
   const [error, setError] = useState(null);
@@ -100,9 +100,10 @@ export default function Visit({ visit: initial, customer, onBack, onCustomerChan
     } catch (e) { setError(e); setFinishing(false); }
   };
 
-  const back = async () => {
-    try { await flush(); onBack(); }
-    catch { if (window.confirm("Some counts did not save. Leave anyway?")) onBack(); }
+  // Save anything pending before leaving by the back arrow or the logo
+  const leave = async (go) => {
+    try { await flush(); go(); }
+    catch { if (window.confirm("Some counts did not save. Leave anyway?")) go(); }
   };
 
   const discard = async () => {
@@ -138,7 +139,7 @@ export default function Visit({ visit: initial, customer, onBack, onCustomerChan
   return (
     <div style={{ fontFamily: FONT, background: PANEL, minHeight: "100vh", color: BODY }}>
       <div style={{ ...column, paddingBottom: 100 }}>
-        <Header title={customer.name} onBack={back}
+        <Header title={customer.name} onBack={() => leave(onBack)} onHome={() => leave(onHome)}
           subtitle={`${fmtDate(visit.visit_date)} · Started ${fmtTime(visit.started_at)}${visit.completed_at ? ` · Ended ${fmtTime(visit.completed_at)}` : ""} · ${saving ? "Saving…" : error ? "Check error" : "Saved"}`} />
         <div style={{ display: "flex", margin: "10px 12px 0", background: "#dfe6f5", borderRadius: 12, padding: 4 }}>
           {[["count", "1. Shelf Count"], ["pick", `2. Pick Sheet${t.lines ? ` (${t.lines})` : ""}`]].map(([k, label]) => (
