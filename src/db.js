@@ -28,13 +28,21 @@ function normCategory(raw) {
   if (c.includes("consum")) return "Consumables";
   return "Other";
 }
+function uniqueId(seen, id) {
+  let next = id;
+  for (let n = 2; seen[next]; n++) next = `${id}-d${n}`;
+  seen[next] = true;
+  return next;
+}
 function normInventory(inv) {
+  const seen = {};
   return (Array.isArray(inv) ? inv : []).map((i, idx) => {
     const category = normCategory(i.category);
     const singular = String(i.category || "").trim();
     return {
       ...i,
-      id: i.id || `inv-${idx}`,
+      // Some loaded lists repeat an id; make each part's id unique so one count never changes two parts
+      id: uniqueId(seen, i.id || `inv-${idx}`),
       partNum: String(i.partNum ?? i.part ?? ""),
       description: i.description || singular || category.replace(/s$/, ""),
       parLevel: parseInt(i.parLevel ?? i.min_stock) || 0,

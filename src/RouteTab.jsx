@@ -1,0 +1,288 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { supabase } from "./supabase";
+import { patchCustomer } from "./visitsDb";
+import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column } from "./ui";
+
+const hasPin = (c, home) => !!(c.lat && c.lng) && !(Math.abs(c.lat - home.lat) < 0.00001 && Math.abs(c.lng - home.lng) < 0.00001);
+const destination = (c) => c.fullAddress || (c.address ? [c.address, c.town, "TX"].filter(Boolean).join(", ") : [c.name, c.town, "TX"].filter(Boolean).join(", "));
+const addressFor = (c) => (c.address && c.town ? `${c.address}, ${c.town}, TX` : c.fullAddress || "");
+const navLink = (c) => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(c))}`;
+function routeLink(list) {
+  const stops = list.slice(0, 10); // Google Maps limit: 9 stops on the way + the destination
+  const way = stops.slice(0, -1).map(destination).join("|");
+  return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(stops[stops.length - 1]))}${way ? `&waypoints=${encodeURIComponent(way)}` : ""}`;
+}
+// The date a weekday chip means: today, or the next time that day comes around
+function dateForDay(day) {
+  const d = new Date();
+  d.setDate(d.getDate() + ((DAYS.indexOf(day) - d.getDay() + 7) % 7));
+  return isoDate(d);
+}
+const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function MapView({ pins, home, line, onPin }) {
+  const el = useRef(null);
+  const map = useRef(null);
+  const layer = useRef(null);
+  const fitted = useRef("");
+  const tap = useRef(onPin);
+  tap.current = onPin;
+  useEffect(() => {
+    map.current = L.map(el.current, { zoomAnimation: false }).setView([home.lat, home.lng], 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map.current);
+    layer.current = L.layerGroup().addTo(map.current);
+    return () => map.current.remove();
+  }, [home]);
+  useEffect(() => {
+    layer.current.clearLayers();
+    const icon = (bg, color, label, size) => L.divIcon({ className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+      html: `<div style="width:${size}px;height:${size}px;box-sizing:border-box;border-radius:50%;background:${bg};color:${color};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font:800 14px sans-serif">${label}</div>` });
+    L.marker([home.lat, home.lng], { icon: icon(RED, "#fff", "★", 28) }).bindTooltip("NAPA Pilot Point").addTo(layer.current);
+    pins.forEach((p) => L.marker([p.lat, p.lng], { icon: icon(p.bg, p.color, p.label, p.label ? 32 : 18) })
+      .bindTooltip(escHtml(p.title)).on("click", () => tap.current(p.id)).addTo(layer.current));
+    const points = pins.map((p) => [p.lat, p.lng]);
+    if (line && points.length > 1) L.polyline(points, { color: NAVY, weight: 3, opacity: 0.6, dashArray: "6 8" }).addTo(layer.current);
+    // Only re-zoom when the set of pins changes, so a status change doesn't move the map
+    const key = points.join("|");
+    if (key !== fitted.current) {
+      fitted.current = key;
+      map.current.fitBounds([[home.lat, home.lng], ...points], { padding: [30, 30], maxZoom: 14, animate: false });
+    }
+  }, [pins, home, line]);
+  return <div ref={el} style={{ height: "40vh", minHeight: 240, margin: "10px 12px 0", borderRadius: 12, overflow: "hidden", border: `2px solid ${NAVY}`, position: "relative", zIndex: 0, isolation: "isolate" }} />;
+}
+
+// Finds map locations for customers that have an address but no real pin (free OpenStreetMap lookup, 1 per second)
+function useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule) {
+  const [left, setLeft] = useState(0);
+  const latest = useRef({});
+  latest.current = { customers, schedule };
+  const ready = !!schedule;
+  useEffect(() => {
+    if (!ready) return;
+    let stop = false;
+    (async () => {
+      const todo = latest.current.customers.filter((c) => !hasPin(c, home) && /\d/.test(c.address || "") && addressFor(c) && latest.current.schedule[c.id]?.geo_source !== `miss:${addressFor(c)}`);
+      for (let i = 0; i < todo.length && !stop; i++) {
+        setLeft(todo.length - i);
+        const address = addressFor(todo[i]);
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(address)}`);
+          if (!r.ok) break;
+          const [hit] = await r.json();
+          const lat = hit && +hit.lat, lng = hit && +hit.lon;
+          if (stop) break;
+          // ignore matches far outside the territory
+          if (hit && Math.abs(lat - home.lat) < 1.2 && Math.abs(lng - home.lng) < 1.4) {
+            await patchCustomer(todo[i].id, { lat, lng });
+            const current = latest.current.customers.find((c) => c.id === todo[i].id);
+            if (current) onCustomerChange({ ...current, lat, lng });
+          } else await saveSchedule(todo[i].id, { geo_source: `miss:${address}` });
+        } catch { break; } // offline: try again next time
+        await new Promise((res) => setTimeout(res, 1100));
+      }
+      if (!stop) setLeft(0);
+    })();
+    return () => { stop = true; };
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  return left;
+}
+
+export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit, onOpenVisit, onOpenCustomer, onCustomerChange, busy }) {
+  const [view, setView] = useState("route");
+  const [day, setDay] = useState(() => DAYS[new Date().getDay()]);
+  const [schedule, setSchedule] = useState(null); // customer_id -> row
+  const [changes, setChanges] = useState({}); // customer_id -> included, for planDate
+  const [todays, setTodays] = useState({});
+  const [error, setError] = useState(null);
+  const [reorder, setReorder] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [flash, setFlash] = useState(null);
+  const planDate = dateForDay(day);
+  const isToday = planDate === isoDate();
+  const scheduleRef = useRef({});
+
+  const load = useCallback(async () => {
+    setError(null);
+    const [s, v] = await Promise.all([
+      supabase.from("route_customers").select("*"),
+      supabase.from("visits").select("*").eq("visit_date", isoDate()).order("started_at", { ascending: false }),
+    ]);
+    if (s.error || v.error) return setError(s.error || v.error);
+    scheduleRef.current = Object.fromEntries(s.data.map((r) => [r.customer_id, r]));
+    setSchedule(scheduleRef.current);
+    const map = {};
+    for (const r of v.data) if (!map[r.customer_id] || (map[r.customer_id].status === "completed" && r.status !== "completed")) map[r.customer_id] = r;
+    setTodays(map);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    let live = true;
+    setChanges({});
+    supabase.from("route_changes").select("customer_id, included").eq("route_date", planDate).then(({ data, error }) => {
+      if (!live) return;
+      if (error) return setError(error);
+      setChanges(Object.fromEntries(data.map((r) => [r.customer_id, r.included])));
+    });
+    return () => { live = false; };
+  }, [planDate]);
+
+  const saveSchedule = useCallback(async (id, patch) => {
+    const row = { customer_id: id, visit_days: [], day_order: {}, geo_source: null, ...scheduleRef.current[id], ...patch };
+    scheduleRef.current = { ...scheduleRef.current, [id]: row };
+    setSchedule(scheduleRef.current);
+    const { error } = await supabase.from("route_customers").upsert(row, { onConflict: "customer_id" });
+    if (error) setError(error);
+  }, []);
+
+  const geoLeft = useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule);
+
+  const weekly = (c) => !!schedule?.[c.id]?.visit_days?.includes(day);
+  const isOn = (c) => (c.id in changes ? changes[c.id] : weekly(c));
+  const order = (c) => schedule?.[c.id]?.day_order?.[day] ?? 9999;
+  const stops = useMemo(() => customers.filter(isOn).sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name)),
+    [customers, schedule, changes, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const skipped = customers.filter((c) => weekly(c) && !isOn(c));
+  const statusOf = (c) => (isToday ? visitStatus(todays[c.id]) : "none");
+  const remaining = stops.filter((c) => statusOf(c) !== "done");
+
+  const setForDate = async (c, included) => {
+    setChanges((x) => ({ ...x, [c.id]: included }));
+    const { error } = await supabase.from("route_changes").upsert({ route_date: planDate, customer_id: c.id, included }, { onConflict: "route_date,customer_id" });
+    if (error) setError(error);
+  };
+  const clearForDate = async (c) => {
+    setChanges(({ [c.id]: _, ...rest }) => rest);
+    const { error } = await supabase.from("route_changes").delete().eq("route_date", planDate).eq("customer_id", c.id);
+    if (error) setError(error);
+  };
+  const toggleWeekly = async (c) => {
+    const days = schedule[c.id]?.visit_days || [];
+    await clearForDate(c);
+    await saveSchedule(c.id, { visit_days: days.includes(day) ? days.filter((d) => d !== day) : [...days, day] });
+  };
+  const move = (i, dir) => {
+    const list = [...stops];
+    [list[i], list[i + dir]] = [list[i + dir], list[i]];
+    list.forEach((c, n) => saveSchedule(c.id, { day_order: { ...scheduleRef.current[c.id]?.day_order, [day]: n + 1 } }));
+  };
+
+  const pins = useMemo(() => {
+    if (view === "route") return stops.map((c, i) => ({ c, i })).filter(({ c }) => hasPin(c, home)).map(({ c, i }) => {
+      const s = STATUS[statusOf(c)];
+      return { id: c.id, lat: c.lat, lng: c.lng, bg: s.pin, color: s.pinText, label: i + 1, title: c.name };
+    });
+    return customers.filter((c) => hasPin(c, home)).map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, bg: tierOf(c.monthlySpend).dot, color: "#fff", label: "", title: `${c.name} · ${tierOf(c.monthlySpend).label}` }));
+  }, [view, stops, customers, todays, day]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onPin = (id) => {
+    if (view === "all") return onOpenCustomer(customers.find((c) => c.id === id));
+    document.getElementById(`stop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setFlash(id); setTimeout(() => setFlash(null), 1500);
+  };
+  const noPin = (view === "route" ? stops : customers).filter((c) => !hasPin(c, home)).length;
+
+  return (
+    <div style={column}>
+      <Header title={view === "all" ? "Customer Map" : isToday ? "Today's Route" : `${day} Route`} subtitle={view === "all" ? "Pins colored by monthly spend" : fmtDate(planDate)} />
+      <div style={{ display: "flex", gap: 6, padding: "10px 12px 0" }}>
+        <Chip active={view === "route"} color={RED} onClick={() => setView("route")}>Route Planner</Chip>
+        <Chip active={view === "all"} color={RED} onClick={() => setView("all")}>All Customers Map</Chip>
+      </div>
+      {view === "route" && <div style={{ display: "flex", gap: 6, padding: "10px 12px 0", overflowX: "auto" }}>
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <Chip key={d} active={day === d} onClick={() => { setDay(d); setReorder(false); }}>{d === DAYS[new Date().getDay()] ? `${d} (today)` : d}</Chip>)}
+      </div>}
+      <ErrorBox error={error} onRetry={load} />
+      <MapView pins={pins} home={home} line={view === "route"} onPin={onPin} />
+      <div style={{ padding: "6px 14px 0", fontSize: 12, color: GRAY }}>
+        {geoLeft > 0 ? `Looking up map locations… ${geoLeft} left` : noPin > 0 ? `${noPin} without a map location (add a street address and town)` : ""}
+      </div>
+      {view === "all" && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "8px 12px" }}>
+        {tiers.map((t) => <span key={t.label} style={{ background: t.bg, color: t.color, borderRadius: 20, padding: "3px 9px", fontSize: 11, fontWeight: 800 }}>● {t.label}</span>)}
+      </div>}
+
+      {view === "route" && <>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px 0" }}>
+          <div style={{ flex: 1, fontWeight: 800, color: NAVY }}>{stops.length} stop{stops.length === 1 ? "" : "s"}{isToday && stops.length > 0 && ` · ${stops.length - remaining.length} done`}</div>
+          {schedule && <Chip active color={RED} onClick={() => setEditing(true)}>＋ Add stops</Chip>}
+          {stops.length > 1 && <Chip active={reorder} onClick={() => setReorder((r) => !r)}>{reorder ? "Done" : "Reorder"}</Chip>}
+        </div>
+        {schedule && stops.length === 0 && <div style={{ padding: 28, textAlign: "center", color: GRAY }}>No stops for {day} yet. Tap ＋ Add stops.</div>}
+
+        {stops.map((c, i) => {
+          const st = statusOf(c);
+          const v = isToday ? todays[c.id] : null;
+          return (
+            <div key={c.id} id={`stop-${c.id}`} style={{ ...cardStyle, display: "flex", gap: 10, outline: flash === c.id ? `3px solid ${YELLOW}` : "none" }}>
+              <div style={{ width: 34, height: 34, borderRadius: "50%", background: STATUS[st].pin, color: STATUS[st].pinText, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, flexShrink: 0 }}>{i + 1}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <div onClick={() => onOpenCustomer(c)} style={{ fontWeight: 800, color: NAVY, cursor: "pointer" }}>{c.name}</div>
+                  {isToday && <StatusBadge status={st} />}
+                </div>
+                <div style={{ fontSize: 13, color: GRAY, marginTop: 2 }}>{destination(c)}</div>
+                <div style={{ fontSize: 12, color: GRAY, marginTop: 2 }}>{c.isStocking ? `📦 ${(c.inventory || []).length} shelf items` : "Non-stocking"}{c.lastVisit ? ` · Last visit ${fmtDate(c.lastVisit)}` : ""}</div>
+                {!reorder && <div style={{ display: "flex", gap: 6, marginTop: 9 }}>
+                  <a href={navLink(c)} target="_blank" rel="noreferrer" style={{ flex: 1, textAlign: "center", padding: "9px 0", borderRadius: 9, border: `2px solid ${NAVY}`, color: NAVY, fontWeight: 800, fontSize: 13, textDecoration: "none" }}>🧭 Navigate</a>
+                  {st === "none" && <button onClick={() => setForDate(c, false)} style={{ width: 60, borderRadius: 9, border: `1.5px solid ${LINE}`, background: "#fff", color: GRAY, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Skip</button>}
+                  {isToday && <button disabled={busy} onClick={() => (v ? onOpenVisit(v, c) : onStartVisit(c))} style={{ flex: 1, borderRadius: 9, border: 0, background: RED, color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{st === "none" ? "Start visit" : st === "active" ? "Continue" : "View visit"}</button>}
+                </div>}
+              </div>
+              {reorder && <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {[[-1, "▲"], [1, "▼"]].map(([dir, label]) => <button key={dir} aria-label={dir < 0 ? "Move up" : "Move down"} disabled={(dir < 0 && i === 0) || (dir > 0 && i === stops.length - 1)} onClick={() => move(i, dir)} style={{ width: 42, height: 36, borderRadius: 8, border: `1.5px solid ${LINE}`, background: "#fff", cursor: "pointer" }}>{label}</button>)}
+              </div>}
+            </div>
+          );
+        })}
+
+        {isToday && !reorder && remaining.length > 0 && <div style={{ padding: "12px 12px 0" }}>
+          <a href={routeLink(remaining)} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+            <BigButton color={NAVY}>🧭 Navigate all remaining stops ({remaining.length})</BigButton>
+          </a>
+          {remaining.length > 10 && <div style={{ fontSize: 12, color: GRAY, marginTop: 4 }}>Google Maps takes 10 stops at a time. This opens the next 10.</div>}
+        </div>}
+
+        {skipped.length > 0 && <>
+          <div style={{ padding: "16px 14px 0", fontWeight: 800, fontSize: 13, color: GRAY }}>SKIPPED ({skipped.length})</div>
+          {skipped.map((c) => <div key={c.id} style={{ ...cardStyle, display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ flex: 1, textDecoration: "line-through", color: GRAY, fontWeight: 700 }}>{c.name}</div>
+            <Chip active onClick={() => clearForDate(c)}>Add back</Chip>
+          </div>)}
+        </>}
+      </>}
+      {editing && <AddStops customers={customers} day={day} planDate={planDate} weekly={weekly} isOn={isOn} onWeekly={toggleWeekly} onDate={(c) => (isOn(c) ? setForDate(c, false) : setForDate(c, true))} onClose={() => setEditing(false)} />}
+    </div>
+  );
+}
+
+function AddStops({ customers, day, planDate, weekly, isOn, onWeekly, onDate, onClose }) {
+  const [q, setQ] = useState("");
+  const term = q.trim().toLowerCase();
+  const list = customers.filter((c) => !term || [c.name, c.town, c.acctNum, c.address].join(" ").toLowerCase().includes(term))
+    .sort((a, b) => Number(weekly(b)) - Number(weekly(a)) || a.name.localeCompare(b.name));
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", zIndex: 90, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#f3f6fb", width: "100%", maxWidth: 640, height: "88vh", borderRadius: "18px 18px 0 0", borderTop: `5px solid ${YELLOW}`, display: "flex", flexDirection: "column" }}>
+        <div style={{ padding: "14px 12px 0" }}>
+          <div style={{ fontWeight: 800, fontSize: 19, color: NAVY }}>Stops for {day}</div>
+          <div style={{ fontSize: 13, color: GRAY, margin: "3px 0 10px" }}><b>Every {day}</b> saves to the weekly schedule. <b>Just once</b> changes {fmtDate(planDate)} only.</div>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer, town, acct #…" style={searchStyle} />
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", paddingBottom: 10 }}>
+          {list.map((c) => <div key={c.id} style={{ ...cardStyle, borderColor: isOn(c) ? RED : LINE }}>
+            <div style={{ fontWeight: 800, color: NAVY }}>{isOn(c) ? "✅ " : ""}{c.name}</div>
+            <div style={{ fontSize: 12, color: GRAY, margin: "2px 0 8px" }}>{c.town} {c.address ? `· ${c.address}` : ""}</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Chip active={weekly(c)} onClick={() => onWeekly(c)}>{weekly(c) ? `✓ Every ${day}` : `Every ${day}`}</Chip>
+              <Chip onClick={() => onDate(c)}>{isOn(c) ? "Remove just once" : "Add just once"}</Chip>
+            </div>
+          </div>)}
+        </div>
+        <div style={{ padding: 12, background: "#fff" }}><BigButton color={NAVY} onClick={onClose}>Done</BigButton></div>
+      </div>
+    </div>
+  );
+}
