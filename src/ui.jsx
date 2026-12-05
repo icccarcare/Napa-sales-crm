@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import logo from "./assets/logo.png";
 
 export const NAVY = "#081d63";
 export const RED = "#cc0000";
@@ -34,27 +35,29 @@ export function errorText(e) {
 }
 
 // Supplies the logo and the "go home" action to every screen header
-export const HomeContext = createContext({ logo: "", goHome: () => {} });
+export const HomeContext = createContext({ goHome: () => {} });
 
 export function HomeLogo({ onClick }) {
-  const { logo, goHome } = useContext(HomeContext);
+  const { goHome } = useContext(HomeContext);
   return (
     <button onClick={onClick || goHome} aria-label="Home" title="Home" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", flexShrink: 0, display: "flex" }}>
-      <img src={logo} alt="NAPA" style={{ height: 40, width: "auto" }} />
+      <img src={logo} alt="Pilot Point Auto Parts NAPA" style={{ height: 38, width: "auto" }} />
     </button>
   );
 }
 
 export function Header({ title, subtitle, onBack, onHome, right }) {
   return (
-    <div style={{ position: "sticky", top: 0, zIndex: 20, background: NAVY, color: "#fff", borderBottom: `4px solid ${YELLOW}`, padding: "calc(env(safe-area-inset-top) + 10px) 12px 10px", display: "flex", alignItems: "center", gap: 10 }}>
+    <div style={{ position: "sticky", top: 0, zIndex: 20, background: NAVY, color: "#fff", borderBottom: `4px solid ${YELLOW}`, padding: "calc(env(safe-area-inset-top) + 9px) 12px 9px" }}>
       <HomeLogo onClick={onHome} />
-      {onBack && <button onClick={onBack} aria-label="Back" style={{ background: "rgba(255,255,255,.15)", border: 0, color: "#fff", fontSize: 24, width: 42, height: 42, borderRadius: 10, cursor: "pointer" }}>‹</button>}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 800, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-        {subtitle && <div style={{ fontSize: 12, color: "#cbd5e1" }}>{subtitle}</div>}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
+        {onBack && <button onClick={onBack} aria-label="Back" style={{ background: "rgba(255,255,255,.15)", border: 0, color: "#fff", fontSize: 22, width: 38, height: 38, borderRadius: 10, cursor: "pointer" }}>‹</button>}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 800, fontSize: 17, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
+          {subtitle && <div style={{ fontSize: 12, color: "#cbd5e1" }}>{subtitle}</div>}
+        </div>
+        {right}
       </div>
-      {right}
     </div>
   );
 }

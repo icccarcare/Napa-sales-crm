@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
+import printLogo from "./assets/printLogo";
 import { loadVisitItems, saveVisitItem, updateVisit, deleteVisit, finishVisit, totals } from "./visitsDb";
 import { NAVY, RED, YELLOW, PANEL, BODY, GOLD_LIGHT, GREEN, GREEN_LIGHT, GRAY, LINE, FONT, fmtDate, fmtTime, fmtDuration, minutesBetween, Header, BigButton, Chip, ErrorBox, searchStyle, column } from "./ui";
 
@@ -130,7 +131,7 @@ export default function Visit({ visit: initial, customer, onBack, onHome, onCust
     const w = window.open("", "_blank");
     if (!w) return alert("Your browser blocked the print window. Allow pop-ups for this site and tap Print again.");
     w.document.write(`<!DOCTYPE html><html><head><title>Reorder - ${esc(customer.name)}</title><style>body{font-family:Arial,sans-serif;padding:24px}h2{color:${NAVY};border-bottom:3px solid ${RED};padding-bottom:8px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:7px;text-align:left}@media print{button{display:none}}</style></head><body>
-      <h2>NAPA Pilot Point — Stocking Reorder</h2><p><b>${esc(customer.name)}</b><br>${esc(address)}<br>Acct #: ${esc(customer.acctNum || "—")}<br>${esc(today)}</p>
+      <img src="${printLogo}" alt="Pilot Point Auto Parts NAPA" style="width:300px;max-width:100%"><h2>Stocking Reorder</h2><p><b>${esc(customer.name)}</b><br>${esc(address)}<br>Acct #: ${esc(customer.acctNum || "—")}<br>${esc(today)}</p>
       <table><tr><th>POS</th><th>Category</th><th>Part #</th><th>Description</th><th>Qty Needed</th></tr>${ordered.map((r) => `<tr><td>${r.pos}</td><td>${esc(r.category)}</td><td><b>${esc(r.part_num)}</b></td><td>${esc(r.description)}</td><td><b>${r.need}</b></td></tr>`).join("")}</table>
       <p><button onclick="window.print()">Print / Save as PDF</button></p></body></html>`);
     w.document.close();
