@@ -269,7 +269,7 @@ function AddStops({ customers, day, planDate, weekly, isOn, onWeekly, onDate, on
     .sort((a, b) => Number(weekly(b)) - Number(weekly(a)) || a.name.localeCompare(b.name));
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", zIndex: 90, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#f3f6fb", width: "100%", maxWidth: 640, height: "88vh", borderRadius: "18px 18px 0 0", borderTop: `5px solid ${YELLOW}`, display: "flex", flexDirection: "column" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#f3f6fb", width: "100%", maxWidth: 640, height: "92%", borderRadius: "18px 18px 0 0", borderTop: `5px solid ${YELLOW}`, display: "flex", flexDirection: "column" }}>
         <div style={{ padding: "14px 12px 0" }}>
           <div style={{ fontWeight: 800, fontSize: 19, color: NAVY }}>Stops for {day}</div>
           <div style={{ fontSize: 13, color: GRAY, margin: "3px 0 10px" }}><b>Every {day}</b> saves to the weekly schedule. <b>Just once</b> changes {fmtDate(planDate)} only.</div>

@@ -1,0 +1,133 @@
+import { useState, useEffect, useCallback } from "react";
+import { supabase } from "./supabase";
+import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
+
+const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+const pct = (n) => `${Number(n).toFixed(1)}%`;
+const label = { fontSize: 11, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em" };
+const big = { fontSize: 34, fontWeight: 800, color: NAVY, lineHeight: 1.15, marginTop: 4 };
+const sub = { fontSize: 13, color: GRAY, marginTop: 4 };
+
+function Bar({ value, goal, mark }) {
+  const w = (n) => `${Math.min(100, Math.max(0, (n / goal) * 100))}%`;
+  return (
+    <div style={{ position: "relative", height: 14, background: "#dfe6f5", borderRadius: 8, marginTop: 10 }}>
+      <div style={{ width: w(value), height: "100%", background: NAVY, borderRadius: 8 }} />
+      {mark != null && <div title="Plan to date" style={{ position: "absolute", left: w(mark), top: -3, width: 3, height: 20, background: RED }} />}
+    </div>
+  );
+}
+
+function goalFor(month, date) {
+  const day = new Date(date + "T12:00:00").getDay();
+  if (day === 0 || (month.closed || []).includes(date)) return null;
+  return day === 6 ? month.saturdayGoal : month.weekdayGoal;
+}
+
+// Route stops, overdue follow-ups for today
+function useStops(today) {
+  const [stops, setStops] = useState(null);
+  useEffect(() => {
+    const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
+    Promise.all([
+      supabase.from("route_customers").select("customer_id, visit_days"),
+      supabase.from("route_changes").select("customer_id, included").eq("route_date", today),
+      supabase.from("visits").select("customer_id, status").eq("visit_date", today),
+    ]).then(([s, c, v]) => {
+      if (s.error || c.error || v.error) return;
+      const ids = new Set(s.data.filter((r) => r.visit_days?.includes(day)).map((r) => r.customer_id));
+      c.data.forEach((r) => (r.included ? ids.add(r.customer_id) : ids.delete(r.customer_id)));
+      const done = new Set(v.data.filter((r) => r.status === "completed").map((r) => r.customer_id));
+      setStops({ total: ids.size, done: [...ids].filter((id) => done.has(id)).length });
+    });
+  }, [today]);
+  return stops;
+}
+
+export default function Home({ overdue, onRoute, onCalls, children }) {
+  const [report, setReport] = useState(undefined);
+  const [error, setError] = useState(null);
+  const today = isoDate();
+  const stops = useStops(today);
+
+  const load = useCallback(async () => {
+    setError(null);
+    const { data, error } = await supabase.from("sales_reports").select("report_date, data").order("report_date", { ascending: false }).limit(1);
+    if (error) { setError(error); return setReport(null); }
+    setReport(data[0] || null);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const d = report?.data;
+  const current = d && d.month.key === today.slice(0, 7);
+  const todayGoal = current ? goalFor(d.month, today) : null;
+  const reported = report?.report_date === today;
+  const next = current && d.month.checkpoints.find((c) => c.date >= today);
+  const pace = d && (d.mtd.sales / d.mtd.plan) * 100;
+  const ahead = pace >= 100;
+
+  return (
+    <div style={{ ...column, paddingBottom: 12 }}>
+      <div style={{ padding: "14px 14px 0", fontWeight: 800, color: NAVY, fontSize: 17 }}>My day</div>
+      <div style={{ display: "flex", gap: 10, padding: "0 12px" }}>
+        {[["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute], ["Overdue follow-ups", overdue, "tap for call list", onCalls]].map(([t, v, s, go]) => (
+          <button key={t} onClick={go} style={{ ...cardStyle, margin: "10px 0 0", flex: 1, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+            <div style={label}>{t}</div><div style={big}>{v}</div><div style={sub}>{s}</div>
+          </button>
+        ))}
+      </div>
+      <div style={{ marginTop: 12 }}>{children}</div>
+      <div style={{ padding: "14px 14px 0" }}>
+        <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{fmtDate(today)}</div>
+        {report && <div style={{ display: "inline-block", marginTop: 6, background: GOLD_LIGHT, borderRadius: 8, padding: "5px 10px", fontSize: 13, fontWeight: 800, color: NAVY }}>Sales numbers as of {fmtDate(report.report_date)}</div>}
+      </div>
+      <ErrorBox error={error} onRetry={load} />
+      {report === undefined && <div style={{ ...cardStyle, color: GRAY }}>Loading sales numbers…</div>}
+      {report === null && !error && <div style={{ ...cardStyle, color: GRAY }}>No sales report has been loaded yet.</div>}
+
+      {d && <>
+        {!current && <div style={{ ...cardStyle, background: GOLD_LIGHT }}>This month's goals have not been loaded yet. Showing the last report.</div>}
+        {current && <div style={{ ...cardStyle, borderTop: `5px solid ${YELLOW}` }}>
+          <div style={label}>Today's goal</div>
+          <div style={big}>{todayGoal == null ? "Closed" : money(todayGoal)}</div>
+          <div style={sub}>{todayGoal == null ? "No goal today" : reported ? `Sold ${money(d.today.sales)} (${Math.round((d.today.sales / todayGoal) * 100)}% of goal)` : "Today's sales are not in yet"}</div>
+        </div>}
+        <div style={{ ...cardStyle, borderTop: `5px solid ${NAVY}` }}>
+          <div style={label}>{reported ? "Today's report" : "Last report"} · {fmtDate(report.report_date)}</div>
+          <div style={big}>{money(d.today.sales)}</div>
+          <div style={sub}>GP {pct(d.today.gp)} · target {pct(d.month.gpGoal)}</div>
+        </div>
+        {next && <div style={cardStyle}>
+          <div style={label}>Checkpoint · {fmtDate(next.date)}</div>
+          <div style={big}>{d.mtd.sales >= next.total ? "Reached ✓" : `${money(next.total - d.mtd.sales)} to go`}</div>
+          <div style={sub}>{money(d.mtd.sales)} of {money(next.total)}</div>
+          <Bar value={d.mtd.sales} goal={next.total} />
+        </div>}
+        <div style={cardStyle}>
+          <div style={label}>Month to date</div>
+          <div style={big}>{money(d.mtd.sales)}</div>
+          <div style={{ ...sub, color: ahead ? GREEN : RED, fontWeight: 800 }}>{ahead ? "Ahead of" : "Behind"} pace: {pct(pace)} of {money(d.mtd.plan)} plan</div>
+          <Bar value={d.mtd.sales} goal={d.month.goal} mark={d.mtd.plan} />
+          <div style={sub}>Goal {money(d.month.goal)} · likely finish about {money(d.mtd.likelyFinish)} · need {money(d.neededPerWeekday)} per weekday</div>
+          <div style={{ ...sub, color: d.mtd.gp >= d.month.gpGoal ? GREEN : RED, fontWeight: 800 }}>Month GP {pct(d.mtd.gp)} · target {pct(d.month.gpGoal)}</div>
+        </div>
+        <div style={cardStyle}>
+          <div style={label}>Scoreboard · who rang the sale</div>
+          {d.team.map((p) => <div key={p.name} style={{ padding: "10px 0", borderBottom: "1px solid #eef2f9" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, color: NAVY }}><span>{p.name}</span><span>{money(p.mtd)}</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, color: GRAY, marginTop: 2 }}><span>{reported ? "Today" : "Report day"} {money(p.today)} at {pct(p.todayGp)}</span><span>Month GP {pct(p.mtdGp)} · {p.share}%</span></div>
+          </div>)}
+        </div>
+        {d.challenge && d.challenge.ends >= today && <div style={{ ...cardStyle, background: GOLD_LIGHT }}>
+          <div style={label}>{d.challenge.title} · through {fmtDate(d.challenge.ends)}</div>
+          <div style={sub}>{d.challenge.bonus} · counts as of the report</div>
+          {d.challenge.items.map((i) => <div key={i.part} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid #f3e3ad", fontSize: 13 }}>
+            <div><b>{i.part}</b> {i.name}<div style={{ color: GRAY }}>{i.left} left · ${i.price.toFixed(2)}</div></div>
+            <b style={{ color: NAVY }}>${i.spiff.toFixed(2)}</b>
+          </div>)}
+        </div>}
+      </>}
+
+    </div>
+  );
+}
