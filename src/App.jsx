@@ -158,8 +158,8 @@ function InvPanel({customer,onUpdate,onStartVisit}){
   const orderItems=items.filter(i=>i.currentStock<i.parLevel);
 
   return(
-    <div style={{marginTop:14,padding:14,background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
-      <div style={{fontWeight:800,fontSize:13,color:"#1e293b",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+    <div className="slim" style={{marginTop:14,padding:14,background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
+      <div style={{fontWeight:800,fontSize:13,color:"#1e293b",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
         <span>📦 Inventory ({totalItems} items)</span>
         {items.length>0&&onStartVisit&&<button onClick={()=>onStartVisit({...customer,inventory:items})} style={{...btn(NAPA_RED),padding:"7px 12px",fontSize:12}}>📋 Shelf Count</button>}
         {orderItems.length>0&&<span style={{background:"#fee2e2",color:"#991b1b",padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700}}>⚠️ {orderItems.length} need reorder</span>}
@@ -191,7 +191,7 @@ function InvPanel({customer,onUpdate,onStartVisit}){
             {/* Category items */}
             {isOpen&&(
               <div style={{overflowX:"auto"}}>
-                <table style={{width:"100%",minWidth:480,borderCollapse:"collapse",fontSize:12}}>
+                <table className="inv-table" style={{width:"100%",minWidth:480,borderCollapse:"collapse",fontSize:12}}>
                   <thead><tr style={{background:NAPA_NAVY}}>{["POS","Part #","Description","Min Stock","On Hand","Order","Actions"].map(h=><th key={h} style={{padding:"5px 8px",textAlign:"left",fontWeight:700,color:"#cbd5e1",fontSize:11}}>{h}</th>)}</tr></thead>
                   <tbody>{catItems.map(item=>{
                     const low=item.currentStock<item.parLevel;
@@ -298,8 +298,8 @@ function InvPrintModal({customers,onClose}){
   };
 
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         <div style={{background:NAPA_NAVY,padding:"18px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`3px solid ${NAPA_YELLOW}`}}>
           <div style={{color:"#fff",fontWeight:800,fontSize:16}}>🖨️ Inventory Reorder Sheet</div>
           <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
@@ -334,23 +334,23 @@ function InvDash({customers,onUpdate,onClose,onPrint,onStartVisit}){
   const accts=customers.filter(c=>c.isStocking);
   const alerts=accts.flatMap(c=>(c.inventory||[]).filter(i=>i.currentStock<i.parLevel).map(i=>({...i,cName:c.name,cTown:c.town})));
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:780,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:780,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         <div style={{background:NAPA_NAVY,padding:"20px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`3px solid ${NAPA_YELLOW}`}}>
           <div>
             <div style={{color:"#fff",fontWeight:800,fontSize:18}}>📦 Stocking Account Inventory</div>
             <div style={{color:"#64748b",fontSize:12,marginTop:2}}>{accts.length} stocking accounts · {alerts.length} items need reorder</div>
           </div>
           <div style={{display:"flex",gap:8,alignItems:"center"}}>
-            <button onClick={onPrint} style={{...btn("#cc0000"),fontSize:12}}>🖨️ Print / PDF</button>
+            <button onClick={onPrint} style={{...btn("#cc0000"),fontSize:12,whiteSpace:"nowrap"}}>🖨️ Print / PDF</button>
             <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
           </div>
         </div>
-        <div style={{padding:24}}>
+        <div className="slim" style={{padding:24}}>
 
           {accts.map(c=>(
-            <div key={c.id} style={{marginBottom:20,padding:16,border:"1.5px solid #e2e8f0",borderRadius:10}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+            <div key={c.id} className="slim" style={{marginBottom:20,padding:16,border:"1.5px solid #e2e8f0",borderRadius:10}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10,flexWrap:"wrap",gap:6}}>
                 <div><div style={{fontWeight:800,fontSize:14,color:"#1e293b"}}>{c.name}</div><div style={{fontSize:12,color:"#64748b"}}>{c.town}{c.contact?` · ${c.contact}`:""}</div></div>
                 <AddrLink addr={c.fullAddress}/>
               </div>
@@ -375,8 +375,8 @@ function Dashboard({customers,onClose,onSelectCustomer}){
   const byTown=townsOf(customers).filter(t=>t!=="All Towns").map(t=>({town:t,count:customers.filter(c=>c.town===t).length,customers:customers.filter(c=>c.town===t&&(c.status==="Customer"||c.status==="Active")).length})).sort((a,b)=>b.count-a.count);
 
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:860,maxHeight:"93vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:860,maxHeight:"93vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         <div style={{background:NAPA_NAVY,padding:"20px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`3px solid ${NAPA_YELLOW}`}}>
           <div><div style={{color:"#fff",fontWeight:800,fontSize:18}}>📊 Territory Dashboard</div><div style={{color:"#94a3b8",fontSize:12,marginTop:2}}>North Texas Sales Territory Overview</div></div>
           <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
@@ -399,7 +399,7 @@ function Dashboard({customers,onClose,onSelectCustomer}){
             ))}
           </div>
 
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,marginBottom:20}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(260px,100%),1fr))",gap:20,marginBottom:20}}>
             {/* Top accounts */}
             <div style={{border:"1.5px solid #e2e8f0",borderRadius:12,overflow:"hidden"}}>
               <div style={{background:NAPA_NAVY,padding:"12px 16px",fontWeight:800,fontSize:13,color:"#fff",borderBottom:`2px solid ${NAPA_YELLOW}`}}>💰 Top Accounts by Monthly Spend</div>
@@ -620,8 +620,8 @@ function WeeklyCallList({customers,onClose,onSelectCustomer}){
   );
 
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:720,maxHeight:"93vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:720,maxHeight:"93vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         <div style={{background:NAPA_NAVY,padding:"20px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`3px solid ${NAPA_YELLOW}`}}>
           <div>
             <div style={{color:"#fff",fontWeight:800,fontSize:18}}>📋 Weekly Call List</div>
@@ -648,8 +648,8 @@ function AddModal({onClose,onAdd}){
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   const save=()=>{if(!f.name.trim())return;const full=f.address&&f.town?`${f.address}, ${f.town}, TX`:f.address;onAdd({...f,id:Date.now(),fullAddress:full,rating:"",reviews:0,supplier:"",lastVisit:"",lastCall:"",nextFollowUp:"",relScore:"",isStocking:false,inventory:[],callLog:[],spendHistory:[],reorderHistory:[],competitor:"",repName:"",lostReason:""});onClose();};
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         <div style={{background:NAPA_NAVY,padding:"18px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`3px solid ${NAPA_YELLOW}`}}>
           <div style={{color:"#fff",fontWeight:800,fontSize:16}}>➕ Add New Customer</div>
           <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
@@ -701,7 +701,7 @@ function CallLogPanel({f,set}){
     <div style={{marginBottom:14,padding:14,background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
       <div style={{fontWeight:700,fontSize:13,color:"#1e293b",marginBottom:10}}>📞 Call Log <span style={{color:"#94a3b8",fontWeight:500,fontSize:12}}>({logs.length} entries)</span></div>
       {/* Add entry */}
-      <div style={{display:"grid",gridTemplateColumns:"120px 1fr auto",gap:6,marginBottom:10,alignItems:"end"}}>
+      <div className="entry-row" style={{display:"grid",gridTemplateColumns:"120px 1fr auto",gap:6,marginBottom:10,alignItems:"end"}}>
         <div>
           <label style={{display:"block",fontSize:10,fontWeight:700,color:"#6b7280",textTransform:"uppercase",marginBottom:3}}>Date</label>
           <input type="date" value={newDate} onChange={e=>setNewDate(e.target.value)} style={{...inp,fontSize:12}}/>
@@ -744,7 +744,7 @@ function SpendHistoryPanel({f,set}){
   return(
     <div style={{marginBottom:14,padding:14,background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
       <div style={{fontWeight:700,fontSize:13,color:"#1e293b",marginBottom:10}}>📈 Monthly Spend History</div>
-      <div style={{display:"grid",gridTemplateColumns:"140px 1fr auto",gap:6,marginBottom:10,alignItems:"end"}}>
+      <div className="entry-row" style={{display:"grid",gridTemplateColumns:"140px 1fr auto",gap:6,marginBottom:10,alignItems:"end"}}>
         <div>
           <label style={{display:"block",fontSize:10,fontWeight:700,color:"#6b7280",textTransform:"uppercase",marginBottom:3}}>Month</label>
           <input type="month" value={newMonth} onChange={e=>setNewMonth(e.target.value)} style={{...inp,fontSize:12}}/>
@@ -790,7 +790,7 @@ function ReorderHistoryPanel({customer,onUpdate}){
   return(
     <div style={{marginTop:14,padding:14,background:"#f0fdf4",borderRadius:10,border:"1.5px solid #bbf7d0"}}>
       <div style={{fontWeight:700,fontSize:13,color:"#1e293b",marginBottom:10}}>📋 Reorder History</div>
-      <div style={{display:"grid",gridTemplateColumns:"110px 1fr 80px auto",gap:6,marginBottom:10,alignItems:"end"}}>
+      <div className="entry-row" style={{display:"grid",gridTemplateColumns:"110px 1fr 80px auto",gap:6,marginBottom:10,alignItems:"end"}}>
         <div><label style={{display:"block",fontSize:10,fontWeight:700,color:"#6b7280",textTransform:"uppercase",marginBottom:3}}>Date</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...inp,fontSize:12}}/></div>
         <div><label style={{display:"block",fontSize:10,fontWeight:700,color:"#6b7280",textTransform:"uppercase",marginBottom:3}}>Items Restocked</label><input value={items} onChange={e=>setItems(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addReorder()} placeholder="21348 Oil Filter, 78-8C Battery" style={{...inp,fontSize:12}}/></div>
         <div><label style={{display:"block",fontSize:10,fontWeight:700,color:"#6b7280",textTransform:"uppercase",marginBottom:3}}>Qty</label><input value={qty} onChange={e=>setQty(e.target.value)} placeholder="12" style={{...inp,fontSize:12}}/></div>
@@ -821,8 +821,8 @@ function DetailModal({customer,onClose,onSave,onDelete,onStartVisit}){
   const prepared=()=>{const moved=f.address!==customer.address||f.town!==customer.town;return{...f,fullAddress:f.address&&f.town?`${f.address}, ${f.town}, TX`:f.fullAddress,...(moved?{lat:null,lng:null}:{})};};
   const save=()=>{onSave(prepared());onClose();};
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:700,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:700,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         {/* Header */}
         <div style={{background:NAPA_NAVY,padding:"20px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"flex-start",borderBottom:`3px solid ${NAPA_YELLOW}`}}>
           <div>
@@ -1025,8 +1025,8 @@ const RETAIL_PROMOS=[
 function ActivePromotions({onClose}){
   const [tab,setTab]=useState("retail");
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:720,maxHeight:"93vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:720,maxHeight:"93vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         <div style={{background:NAPA_NAVY,padding:"20px 24px",borderRadius:"16px 16px 0 0",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:`3px solid ${NAPA_YELLOW}`,position:"sticky",top:0,zIndex:10}}>
           <div>
             <div style={{color:"#fff",fontWeight:800,fontSize:18}}>🏷️ Active Promotions</div>
@@ -1145,8 +1145,8 @@ function PreVisitBrief({customer,onClose,onQuickLog,onStartVisit}){
   if(!customer.acctNum){pitches.push("📋 No POS account # yet — open an account today");}
 
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
+    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
         <div style={{background:NAPA_NAVY,padding:"18px 24px",borderRadius:"16px 16px 0 0",borderBottom:`3px solid ${NAPA_YELLOW}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <div>
             <div style={{color:"#94a3b8",fontSize:11,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.08em"}}>Pre-Visit Brief</div>

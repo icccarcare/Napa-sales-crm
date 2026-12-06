@@ -278,7 +278,7 @@ function FinishSheet({ visit, t, onCancel, onSave }) {
   const missing = t.lines - t.pulled;
   return (
     <div onClick={onCancel} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", zIndex: 80, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", width: "100%", maxWidth: 640, maxHeight: "92vh", overflowY: "auto", borderRadius: "18px 18px 0 0", borderTop: `5px solid ${YELLOW}`, padding: "16px 4px calc(env(safe-area-inset-bottom) + 16px)" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", width: "100%", maxWidth: 640, maxHeight: "94%", overflowY: "auto", borderRadius: "18px 18px 0 0", borderTop: `5px solid ${YELLOW}`, padding: "16px 4px calc(env(safe-area-inset-bottom) + 16px)" }}>
         <div style={{ fontWeight: 800, fontSize: 20, color: NAVY, padding: "0 12px" }}>Finish visit</div>
         <div style={{ display: "flex", gap: 8, padding: "10px 12px 0" }}>
           <Stat label="Items counted" value={t.counted} /><Stat label="Units needed" value={t.units} /><Stat label="Items pulled" value={`${t.pulled}/${t.lines}`} />
