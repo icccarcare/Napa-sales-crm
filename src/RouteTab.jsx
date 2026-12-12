@@ -196,8 +196,16 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
         <Chip active={view === "route"} color={RED} onClick={() => setView("route")}>Route Planner</Chip>
         <Chip active={view === "all"} color={RED} onClick={() => setView("all")}>All Customers Map</Chip>
       </div>
-      {view === "route" && <div style={{ display: "flex", gap: 6, padding: "10px 12px 0", overflowX: "auto" }}>
-        {WEEK.map((d) => <Chip key={d} active={day === d} onClick={() => { setDay(d); setReorder(false); }}>{d === DAYS[new Date().getDay()] ? `${d} (today)` : d}</Chip>)}
+      {view === "route" && <div style={{ display: "flex", gap: 6, padding: "10px 12px 0" }}>
+        {WEEK.map((d) => {
+          const on = day === d, isTodayChip = d === DAYS[new Date().getDay()];
+          const count = schedule ? Object.values(schedule).filter((r) => r.visit_days?.includes(d)).length : "–";
+          return <button key={d} onClick={() => { setDay(d); setReorder(false); }} aria-pressed={on} style={{ flex: 1, minWidth: 0, padding: "7px 0", borderRadius: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "center", border: `1.5px solid ${on ? NAVY : "#dde5f4"}`, background: on ? NAVY : "#fff", color: on ? "#fff" : NAVY }}>
+            <div style={{ fontSize: 12, fontWeight: 800 }}>{d}</div>
+            <div style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.2 }}>{count}</div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: on ? YELLOW : GRAY }}>{isTodayChip ? "today" : "stops"}</div>
+          </button>;
+        })}
       </div>}
       <ErrorBox error={error} onRetry={load} />
       <MapView pins={pins} home={home} line={view === "route"} onPin={onPin} />
