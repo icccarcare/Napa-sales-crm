@@ -1089,18 +1089,21 @@ function ActivePromotions({onClose}){
 }
 
 // ─── NEGLECTED ACCOUNTS ALERT ────────────────────────────────────────────────
-function NeglectedAlert({customers,onSelectCustomer,onDismiss}){
+function neglectedList(customers){
   const cutoff=new Date();cutoff.setDate(cutoff.getDate()-60);
   const cutoffStr=cutoff.toISOString().split("T")[0];
   const recentMonths=["2026-09","2026-10","2026-11"];
   const hasRecentPurchase=c=>(c.spendHistory||[]).some(h=>recentMonths.includes(h.month)&&h.amount>0);
-  const neglected=customers.filter(c=>{
+  return customers.filter(c=>{
     const lastActivity=c.lastVisit&&c.lastCall?(c.lastVisit>c.lastCall?c.lastVisit:c.lastCall):(c.lastVisit||c.lastCall||"");
     return(c.status==="Customer"||c.status==="Active")&&(!lastActivity||lastActivity<cutoffStr)&&!hasRecentPurchase(c);
   }).sort((a,b)=>{
     const getL=c=>c.lastVisit&&c.lastCall?(c.lastVisit>c.lastCall?c.lastVisit:c.lastCall):(c.lastVisit||c.lastCall||"");
     return(getL(a)||"0").localeCompare(getL(b)||"0");
   });
+}
+function NeglectedAlert({customers,onSelectCustomer,onDismiss}){
+  const neglected=neglectedList(customers);
   if(!neglected.length)return null;
   return(
     <div style={{margin:"0 12px 12px",background:"#fff7ed",border:"1.5px solid #f97316",borderRadius:12,overflow:"hidden"}}>
@@ -1326,7 +1329,7 @@ function CRM({onSignOut}){
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
       {(tab==="home"||tab==="accounts")&&<AccountsHeader/>}
 
-      {tab==="home"&&<Home overdue={stats.overdue} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
+      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
         {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}
       </Home>}
 

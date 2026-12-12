@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "./supabase";
+import useTeam from "./team";
+import useWeather from "./useWeather";
 import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
 
 const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -44,7 +46,9 @@ function useStops(today) {
   return stops;
 }
 
-export default function Home({ overdue, onRoute, onCalls, children }) {
+export default function Home({ overdue, neglected, onRoute, onCalls, children }) {
+  const { members, me, pick } = useTeam();
+  const weather = useWeather();
   const [report, setReport] = useState(undefined);
   const [error, setError] = useState(null);
   const today = isoDate();
@@ -65,13 +69,32 @@ export default function Home({ overdue, onRoute, onCalls, children }) {
   const next = current && d.month.checkpoints.find((c) => c.date >= today);
   const pace = d && (d.mtd.sales / d.mtd.plan) * 100;
   const ahead = pace >= 100;
+  const challengeLeft = d?.challenge && d.challenge.ends >= today ? d.challenge.items.reduce((n, i) => n + (i.left || 0), 0) : null;
 
   return (
     <div style={{ ...column, paddingBottom: 12 }}>
-      <div style={{ padding: "14px 14px 0", fontWeight: 800, color: NAVY, fontSize: 17 }}>My day</div>
-      <div style={{ display: "flex", gap: 10, padding: "0 12px" }}>
-        {[["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute], ["Overdue follow-ups", overdue, "tap for call list", onCalls]].map(([t, v, s, go]) => (
-          <button key={t} onClick={go} style={{ ...cardStyle, margin: "10px 0 0", flex: 1, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+      {members.length > 0 && <div style={{ padding: "12px 12px 0" }}>
+        <div style={{ ...label, marginBottom: 6 }}>Who's using it?</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {members.map((m) => {
+            const on = me?.id === m.id;
+            return <button key={m.id} onClick={() => pick(on ? null : m)} aria-pressed={on} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 12px 4px 4px", borderRadius: 999, border: on ? `2px solid ${m.color}` : "1.5px solid #dde5f4", background: "#fff", fontFamily: "inherit", fontSize: 14, fontWeight: on ? 800 : 600, color: NAVY, cursor: "pointer", minHeight: 36 }}>
+              <span style={{ width: 28, height: 28, borderRadius: "50%", background: m.color, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800 }}>{m.name[0]}</span>{m.name}
+            </button>;
+          })}
+        </div>
+      </div>}
+      {weather && <div style={{ margin: "12px 12px 0", background: NAVY, color: "#fff", borderRadius: 12, padding: "10px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ fontSize: 28, fontWeight: 800 }}>{weather.temp}°</div>
+        <div><div style={{ fontWeight: 800, fontSize: 14 }}>{weather.words} in Pilot Point</div><div style={{ fontSize: 13 }}>{weather.tip}</div></div>
+      </div>}
+      <div style={{ padding: "14px 14px 0", fontWeight: 800, color: NAVY, fontSize: 17 }}>{me ? `Hi ${me.name}. Here's what needs you` : "Needs you"}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, padding: "0 12px" }}>
+        {[["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute],
+          ["Overdue follow-ups", overdue, "tap for call list", onCalls],
+          ["Not contacted 60+ days", neglected, "customers to reach out to", null],
+          ["Challenge items left", challengeLeft == null ? "—" : challengeLeft, challengeLeft == null ? "no challenge running" : "sell-out items", null]].map(([t, v, s, go]) => (
+          <button key={t} onClick={go || undefined} style={{ ...cardStyle, margin: "10px 0 0", textAlign: "left", cursor: go ? "pointer" : "default", fontFamily: "inherit", borderLeft: `5px solid ${YELLOW}` }}>
             <div style={label}>{t}</div><div style={big}>{v}</div><div style={sub}>{s}</div>
           </button>
         ))}

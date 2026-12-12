@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { isoDate, minutesBetween } from "./ui";
+import { currentPersonName } from "./team";
 
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -9,7 +10,7 @@ export async function openVisit(customer) {
     .eq("visit_date", isoDate()).neq("status", "completed").order("started_at", { ascending: false }).limit(1));
   if (open.length) return open[0];
   return check(await supabase.from("visits")
-    .insert({ customer_id: customer.id, visit_date: isoDate(), rep_name: customer.repName || null })
+    .insert({ customer_id: customer.id, visit_date: isoDate(), rep_name: currentPersonName() || customer.repName || null })
     .select().single());
 }
 
