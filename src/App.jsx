@@ -15,6 +15,7 @@ import useVisitDays from "./useVisitDays";
 import usePhoneBack from "./usePhoneBack";
 import Home from "./Home";
 import Tasks from "./Tasks";
+import TeamBoard from "./TeamBoard";
 import { useRepNames } from "./team";
 import printLogo from "./assets/printLogo";
 
@@ -1326,7 +1327,7 @@ function CRM({onSignOut}){
   const visitCustomer=visitView&&customers.find(c=>c.id===visitView.id);
   if(visitCustomer)return<HomeContext.Provider value={home}><Visit onHome={goHome} key={visitView.visit.id} visit={visitView.visit} customer={visitCustomer} onCustomerChange={syncC} onBack={()=>{setVisitView(null);window.scrollTo(0,0);}}/></HomeContext.Provider>;
 
-  const menu=<AppMenu overdue={stats.overdue} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>;
+  const menu=<AppMenu overdue={stats.overdue} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>;
 
   return(
     <HomeContext.Provider value={{goHome,menu}}>
@@ -1334,7 +1335,7 @@ function CRM({onSignOut}){
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
       {(tab==="home"||tab==="accounts")&&<AccountsHeader/>}
 
-      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
+      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
         {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}
       </Home>}
 
@@ -1436,6 +1437,7 @@ function CRM({onSignOut}){
 
       {tab==="route"&&<RouteTab customers={customers} home={NAPA_STORE} tiers={SPEND_TIERS} tierOf={getSpendTier} busy={starting} onStartVisit={startVisit} onOpenVisit={showVisit} onOpenCustomer={setSelected} onCustomerChange={syncC}/>}
       {tab==="tasks"&&<Tasks customers={customers}/>}
+      {tab==="team"&&<TeamBoard/>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
       <BottomNav tab={tab} setTab={setTab}/>
 

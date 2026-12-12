@@ -2,11 +2,11 @@ import { useState } from "react";
 import { NAVY, RED } from "./ui";
 
 // Plain white "hamburger + MENU" in the top right of every main screen, like a website
-export default function AppMenu({ overdue, onAdd, onDashboard, onCalls, onPromos, onInventory, onSignOut }) {
+export default function AppMenu({ overdue, onTeam, onAdd, onDashboard, onCalls, onPromos, onInventory, onSignOut }) {
   const [open, setOpen] = useState(false);
   const pick = (action) => () => { setOpen(false); action(); };
   const badge = <span style={{ background: RED, color: "#fff", borderRadius: 20, padding: "1px 7px", fontSize: 12, marginLeft: 8 }}>{overdue}</span>;
-  const items = [["＋", "Add customer", onAdd], ["📊", "Dashboard", onDashboard], ["📋", "Call List", onCalls], ["🏷️", "Promos", onPromos], ["📦", "Inventory", onInventory]];
+  const items = [["＋", "Add customer", onAdd], ["🏆", "Team Board", onTeam], ["📊", "Dashboard", onDashboard], ["📋", "Call List", onCalls], ["🏷️", "Promos", onPromos], ["📦", "Inventory", onInventory]];
   if (onSignOut) items.push(["🚪", "Sign out", onSignOut]);
   const bar = <span style={{ display: "block", width: 28, height: 3, borderRadius: 2, background: "#fff" }} />;
 
