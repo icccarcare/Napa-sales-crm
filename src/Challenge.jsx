@@ -9,6 +9,7 @@ export default function Challenge({ challenge, reportDate, sales }) {
   const [popup, setPopup] = useState(null); // { sale, item, count }
   const [error, setError] = useState(null);
   const [need, setNeed] = useState(false);
+  const [list, setList] = useState(false);
   const today = isoDate();
   const mine = me ? sales.filter((s) => s.team_member_id === me.id) : [];
   const money = (n) => `$${Number(n).toFixed(2)}`;
@@ -20,6 +21,10 @@ export default function Challenge({ challenge, reportDate, sales }) {
       const sale = await addSale({ sold_on: today, challenge_ends: challenge.ends, part: item.part, name: item.name, spiff: item.spiff, team_member_id: me.id });
       setPopup({ sale, item, count: mine.length + 1, total: mine.reduce((n, s) => n + Number(s.spiff), 0) + Number(item.spiff) });
     } catch (e) { setError(e.message || String(e)); }
+  };
+  const giveBack = async (sale) => {
+    if (!window.confirm(`Return ${sale.name || sale.part}? It will go back on the count and the spiff comes off.`)) return;
+    try { await undoSale(sale.id); } catch (e) { setError(e.message || String(e)); }
   };
   const undo = async () => { const id = popup.sale.id; setPopup(null); try { await undoSale(id); } catch (e) { setError(e.message || String(e)); } };
 
@@ -48,7 +53,23 @@ export default function Challenge({ challenge, reportDate, sales }) {
         <div style={{ padding: "10px 12px", borderTop: `1px solid ${LINE}`, fontSize: 13, color: GRAY, display: "flex", alignItems: "center", gap: 8 }}>
           {me ? <><PersonDot member={members.find((m) => m.id === me.id)} size={22} /><span><b style={{ color: NAVY }}>{me.name}</b>: {mine.length} sold · {money(mine.reduce((n, s) => n + Number(s.spiff), 0))} in spiffs</span></>
               : <span>Pick your name at the top of Home to count sales.</span>}
+          {sales.length > 0 && <button onClick={() => setList((v) => !v)} aria-expanded={list} style={{ marginLeft: "auto", minHeight: 36, padding: "0 12px", borderRadius: 8, border: `1.5px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 13, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>{list ? "Hide sales" : `All sales (${sales.length})`}</button>}
         </div>
+        {list && sales.length > 0 && <div style={{ borderTop: `1px solid ${LINE}` }}>
+          {[...sales].reverse().map((sa) => {
+            const who = members.find((m) => m.id === sa.team_member_id);
+            return (
+              <div key={sa.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderTop: `1px solid ${LINE}` }}>
+                <PersonDot member={who} size={24} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{sa.name || sa.part}</div>
+                  <div style={{ fontSize: 12, color: GRAY }}>{who?.name || "Someone"} · {fmtDate(sa.sold_on).replace(/, \d{4}$/, "")} · {money(sa.spiff)}</div>
+                </div>
+                <button onClick={() => giveBack(sa)} style={{ minHeight: 40, padding: "0 12px", borderRadius: 8, border: `2px solid ${RED}`, background: "#fff", color: RED, fontWeight: 800, fontSize: 13, fontFamily: "inherit", cursor: "pointer" }}>Return</button>
+              </div>
+            );
+          })}
+        </div>}
       </div>
       {need && <div style={{ ...cardStyle, margin: "8px 0 0", color: RED, fontSize: 14 }}>Pick your name at the top of Home first, then tap sold.</div>}
       {error && <div style={{ ...cardStyle, margin: "8px 0 0", color: RED, fontSize: 14 }}>{error}</div>}
