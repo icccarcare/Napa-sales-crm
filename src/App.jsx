@@ -14,6 +14,8 @@ import CustomerCard from "./CustomerCard";
 import useVisitDays from "./useVisitDays";
 import usePhoneBack from "./usePhoneBack";
 import Home from "./Home";
+import Tasks from "./Tasks";
+import { useRepNames } from "./team";
 import printLogo from "./assets/printLogo";
 
 // ─── SPEND TIERS ─────────────────────────────────────────────────────────────
@@ -67,7 +69,6 @@ function distFromStore(c){ return c.lat&&c.lng ? distMiles(NAPA_STORE.lat,NAPA_S
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 const STATUSES   = ["","Customer","Active","Prospect","Warm Lead","Cold","Not Interested"];
 const COMPETITORS = ["","O'Reilly","AutoZone","Parts Plus","Carquest","NAPA","Worldpac","Dealership","Other"];
-const REPS = ["","Chris","Outside Rep","Store Staff"];
 const LOST_REASONS = ["","Price","Relationship","Product Availability","Went to Competitor","Out of Business","Other"];
 
 const PRIORITIES = ["High","Medium","Low"];
@@ -366,6 +367,7 @@ function InvDash({customers,onUpdate,onClose,onPrint,onStartVisit}){
 
 // ─── DASHBOARD ────────────────────────────────────────────────────────────────
 function Dashboard({customers,onClose,onSelectCustomer}){
+  const REPS=useRepNames();
   const activeCustomers=customers.filter(c=>c.status==="Customer"||c.status==="Active");
   const totalSpend=activeCustomers.reduce((sum,c)=>sum+(parseFloat(c.monthlySpend)||0),0);
   const topAccounts=[...activeCustomers].sort((a,b)=>(parseFloat(b.monthlySpend)||0)-(parseFloat(a.monthlySpend)||0)).slice(0,10);
@@ -644,6 +646,7 @@ function WeeklyCallList({customers,onClose,onSelectCustomer}){
 
 // ─── ADD CUSTOMER MODAL ───────────────────────────────────────────────────────
 function AddModal({onClose,onAdd}){
+  const REPS=useRepNames();
   const [f,setF]=useState({name:"",type:"Auto Repair",town:"",address:"",phone:"",contact:"",email:"",priority:"High",status:"Prospect",acctNum:"",monthlySpend:"",notes:"",competitor:"",repName:"",lostReason:""});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   const save=()=>{if(!f.name.trim())return;const full=f.address&&f.town?`${f.address}, ${f.town}, TX`:f.address;onAdd({...f,id:Date.now(),fullAddress:full,rating:"",reviews:0,supplier:"",lastVisit:"",lastCall:"",nextFollowUp:"",relScore:"",isStocking:false,inventory:[],callLog:[],spendHistory:[],reorderHistory:[],competitor:"",repName:"",lostReason:""});onClose();};
@@ -814,6 +817,7 @@ function ReorderHistoryPanel({customer,onUpdate}){
 
 // ─── CUSTOMER DETAIL MODAL ────────────────────────────────────────────────────
 function DetailModal({customer,onClose,onSave,onDelete,onStartVisit}){
+  const REPS=useRepNames();
   const [f,setF]=useState({...customer});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   const [confirmDel,setConfirmDel]=useState(false);
@@ -1223,6 +1227,7 @@ function PreVisitBrief({customer,onClose,onQuickLog,onStartVisit}){
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
 function CRM({onSignOut}){
+  const REPS=useRepNames();
   const [customers,setCustomers]   = useState([]);
   const [loaded,setLoaded]         = useState(false);
   const [dbError,setDbError]       = useState("");
@@ -1329,7 +1334,7 @@ function CRM({onSignOut}){
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
       {(tab==="home"||tab==="accounts")&&<AccountsHeader/>}
 
-      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
+      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
         {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}
       </Home>}
 
@@ -1430,6 +1435,7 @@ function CRM({onSignOut}){
       </>}
 
       {tab==="route"&&<RouteTab customers={customers} home={NAPA_STORE} tiers={SPEND_TIERS} tierOf={getSpendTier} busy={starting} onStartVisit={startVisit} onOpenVisit={showVisit} onOpenCustomer={setSelected} onCustomerChange={syncC}/>}
+      {tab==="tasks"&&<Tasks customers={customers}/>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
       <BottomNav tab={tab} setTab={setTab}/>
 

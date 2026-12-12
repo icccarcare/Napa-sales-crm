@@ -22,3 +22,9 @@ export default function useTeam() {
   }, []);
   return { members, me, pick };
 }
+
+// Names for the "Sales Rep" dropdowns: a blank choice, then everyone active on the team
+export function useRepNames() {
+  const { members } = useTeam();
+  return ["", ...members.filter((m) => m.role !== "driver").map((m) => m.name)];
+}
