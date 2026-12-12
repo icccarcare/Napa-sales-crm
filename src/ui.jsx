@@ -107,7 +107,7 @@ export function BottomNav({ tab, setTab }) {
   return (
     <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 60, background: "#fff", borderTop: `1px solid ${LINE}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div style={{ ...column, display: "flex" }}>
-        {[["accounts", "🏢", "Accounts"], ["route", "🗺️", "Route"], ["log", "📋", "Visit Log"]].map(([k, icon, label]) => (
+        {[["accounts", "🏢", "Accounts"], ["route", "🗺️", "Route"], ["tasks", "✅", "Tasks"], ["log", "📋", "Visit Log"]].map(([k, icon, label]) => (
           <button key={k} onClick={() => { setTab(k); window.scrollTo(0, 0); }} style={{ flex: 1, padding: "8px 0 9px", border: 0, background: "none", cursor: "pointer", fontFamily: "inherit", color: tab === k ? RED : GRAY, fontWeight: tab === k ? 800 : 600, fontSize: 13 }}>
             <div style={{ fontSize: 21 }}>{icon}</div>{label}
           </button>

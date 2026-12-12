@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "./supabase";
 import useTeam from "./team";
 import useWeather from "./useWeather";
+import { listTasks, setDone } from "./tasksDb";
+import { TaskRow } from "./Tasks";
 import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
 
 const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -46,9 +48,16 @@ function useStops(today) {
   return stops;
 }
 
-export default function Home({ overdue, neglected, onRoute, onCalls, children }) {
+export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, children }) {
   const { members, me, pick } = useTeam();
   const weather = useWeather();
+  const [tasks, setTasks] = useState([]);
+  useEffect(() => {
+    const load = () => listTasks().then(setTasks).catch(() => {});
+    load();
+    window.addEventListener("tasks-changed", load);
+    return () => window.removeEventListener("tasks-changed", load);
+  }, []);
   const [report, setReport] = useState(undefined);
   const [error, setError] = useState(null);
   const today = isoDate();
@@ -92,13 +101,28 @@ export default function Home({ overdue, neglected, onRoute, onCalls, children })
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, padding: "0 12px" }}>
         {[["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute],
           ["Overdue follow-ups", overdue, "tap for call list", onCalls],
-          ["Not contacted 60+ days", neglected, "customers to reach out to", null],
+          ["Not contacted 60+ days", neglected, "to reach out to", null],
           ["Challenge items left", challengeLeft == null ? "—" : challengeLeft, challengeLeft == null ? "no challenge running" : "sell-out items", null]].map(([t, v, s, go]) => (
           <button key={t} onClick={go || undefined} style={{ ...cardStyle, margin: "10px 0 0", textAlign: "left", cursor: go ? "pointer" : "default", fontFamily: "inherit", borderLeft: `5px solid ${YELLOW}` }}>
             <div style={label}>{t}</div><div style={big}>{v}</div><div style={sub}>{s}</div>
           </button>
         ))}
       </div>
+      {me && (() => {
+        const t0 = isoDate();
+        const mine = tasks.filter((t) => !t.done && t.assigned_to === me.id && t.due_date && t.due_date <= t0).sort((a, b) => a.due_date.localeCompare(b.due_date));
+        return <>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "14px 14px 0" }}>
+            <span style={{ fontWeight: 800, color: NAVY, fontSize: 17 }}>My tasks</span>
+            <button onClick={onTasks} style={{ background: "none", border: 0, color: NAVY, fontWeight: 800, fontSize: 13, fontFamily: "inherit", cursor: "pointer" }}>See all tasks</button>
+          </div>
+          <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
+            {mine.length === 0 ? <div style={{ padding: 14, color: GRAY, fontSize: 14 }}>Nothing due today. Nice.</div>
+              : mine.slice(0, 4).map((t, i) => <div key={t.id} style={i === 0 ? { marginTop: -1 } : null}><TaskRow t={t} members={members} today={t0} onOpen={onTasks} onToggle={(x) => setDone(x.id, true).catch(() => {})} /></div>)}
+            {mine.length > 4 && <div style={{ padding: "8px 12px", borderTop: "1px solid #dde5f4", fontSize: 13, color: GRAY }}>+ {mine.length - 4} more</div>}
+          </div>
+        </>;
+      })()}
       <div style={{ marginTop: 12 }}>{children}</div>
       <div style={{ padding: "14px 14px 0" }}>
         <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{fmtDate(today)}</div>
