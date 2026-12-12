@@ -81,7 +81,7 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
   const pace = d && (d.mtd.sales / d.mtd.plan) * 100;
   const ahead = pace >= 100;
   const challengeSales = useChallengeSales(d?.challenge?.ends);
-  const challengeLeft = d?.challenge && d.challenge.ends >= today ? d.challenge.items.reduce((n, i) => n + leftNow(i, challengeSales, report.report_date), 0) : null;
+  const challengeLeft = d?.challenge ? d.challenge.items.reduce((n, i) => n + leftNow(i, challengeSales, report.report_date), 0) : null;
 
   return (
     <div style={{ ...column, paddingBottom: 12 }}>
@@ -168,7 +168,7 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, color: GRAY, marginTop: 2 }}><span>{reported ? "Today" : "Report day"} {money(p.today)} at {pct(p.todayGp)}</span><span>Month GP {pct(p.mtdGp)} · {p.share}%</span></div>
           </div>)}
         </div>
-        {d.challenge && d.challenge.ends >= today && <Challenge challenge={d.challenge} reportDate={report.report_date} sales={challengeSales} />}
+        {d.challenge && <Challenge challenge={d.challenge} reportDate={report.report_date} sales={challengeSales} />}
       </>}
 
     </div>
