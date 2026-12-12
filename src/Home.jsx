@@ -4,6 +4,8 @@ import useTeam from "./team";
 import useWeather from "./useWeather";
 import { listTasks, setDone } from "./tasksDb";
 import { TaskRow } from "./Tasks";
+import Challenge from "./Challenge";
+import { useChallengeSales, leftNow } from "./challengeDb";
 import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
 
 const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -48,7 +50,7 @@ function useStops(today) {
   return stops;
 }
 
-export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, children }) {
+export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, onTeam, children }) {
   const { members, me, pick } = useTeam();
   const weather = useWeather();
   const [tasks, setTasks] = useState([]);
@@ -78,7 +80,8 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, ch
   const next = current && d.month.checkpoints.find((c) => c.date >= today);
   const pace = d && (d.mtd.sales / d.mtd.plan) * 100;
   const ahead = pace >= 100;
-  const challengeLeft = d?.challenge && d.challenge.ends >= today ? d.challenge.items.reduce((n, i) => n + (i.left || 0), 0) : null;
+  const challengeSales = useChallengeSales(d?.challenge?.ends);
+  const challengeLeft = d?.challenge && d.challenge.ends >= today ? d.challenge.items.reduce((n, i) => n + leftNow(i, challengeSales, report.report_date), 0) : null;
 
   return (
     <div style={{ ...column, paddingBottom: 12 }}>
@@ -159,20 +162,13 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, ch
           <div style={{ ...sub, color: d.mtd.gp >= d.month.gpGoal ? GREEN : RED, fontWeight: 800 }}>Month GP {pct(d.mtd.gp)} · target {pct(d.month.gpGoal)}</div>
         </div>
         <div style={cardStyle}>
-          <div style={label}>Scoreboard · who rang the sale</div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><div style={label}>Scoreboard · who rang the sale</div><button onClick={onTeam} style={{ background: "none", border: 0, color: NAVY, fontWeight: 800, fontSize: 13, fontFamily: "inherit", cursor: "pointer" }}>Team board</button></div>
           {d.team.map((p) => <div key={p.name} style={{ padding: "10px 0", borderBottom: "1px solid #eef2f9" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, color: NAVY }}><span>{p.name}</span><span>{money(p.mtd)}</span></div>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, color: GRAY, marginTop: 2 }}><span>{reported ? "Today" : "Report day"} {money(p.today)} at {pct(p.todayGp)}</span><span>Month GP {pct(p.mtdGp)} · {p.share}%</span></div>
           </div>)}
         </div>
-        {d.challenge && d.challenge.ends >= today && <div style={{ ...cardStyle, background: GOLD_LIGHT }}>
-          <div style={label}>{d.challenge.title} · through {fmtDate(d.challenge.ends)}</div>
-          <div style={sub}>{d.challenge.bonus} · counts as of the report</div>
-          {d.challenge.items.map((i) => <div key={i.part} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid #f3e3ad", fontSize: 13 }}>
-            <div><b>{i.part}</b> {i.name}<div style={{ color: GRAY }}>{i.left} left · ${i.price.toFixed(2)}</div></div>
-            <b style={{ color: NAVY }}>${i.spiff.toFixed(2)}</b>
-          </div>)}
-        </div>}
+        {d.challenge && d.challenge.ends >= today && <Challenge challenge={d.challenge} reportDate={report.report_date} sales={challengeSales} />}
       </>}
 
     </div>

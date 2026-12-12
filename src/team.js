@@ -11,6 +11,12 @@ export const currentPersonName = () => read()?.name || null;
 export default function useTeam() {
   const [members, setMembers] = useState([]);
   const [me, setMe] = useState(read);
+  // Every screen using this hook hears when someone picks their name
+  useEffect(() => {
+    const sync = () => setMe(read());
+    window.addEventListener("person-changed", sync);
+    return () => window.removeEventListener("person-changed", sync);
+  }, []);
   useEffect(() => {
     supabase.from("team_members").select("id, name, color, role, sort_order").eq("active", true).order("sort_order").order("name")
       .then(({ data, error }) => { if (!error && data) setMembers(data); });
@@ -19,6 +25,7 @@ export default function useTeam() {
     const v = m ? { id: m.id, name: m.name } : null;
     try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {}
     setMe(v);
+    window.dispatchEvent(new Event("person-changed"));
   }, []);
   return { members, me, pick };
 }
