@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { supabase } from "./supabase";
 import { patchCustomer } from "./visitsDb";
+import useVehicles, { seenText, isMoving } from "./useVehicles";
 import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, WEEK, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column } from "./ui";
 
 const hasPin = (c, home) => !!(c.lat && c.lng) && !(Math.abs(c.lat - home.lat) < 0.00001 && Math.abs(c.lng - home.lng) < 0.00001);
@@ -22,7 +23,7 @@ function dateForDay(day) {
 }
 const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function MapView({ pins, home, line, onPin }) {
+function MapView({ pins, home, line, onPin, cars }) {
   const el = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
@@ -42,6 +43,10 @@ function MapView({ pins, home, line, onPin }) {
     L.marker([home.lat, home.lng], { icon: icon(RED, "#fff", "★", 28) }).bindTooltip("NAPA Pilot Point").addTo(layer.current);
     pins.forEach((p) => L.marker([p.lat, p.lng], { icon: icon(p.bg, p.color, p.label, p.label ? 32 : 18) })
       .bindTooltip(escHtml(p.title)).on("click", () => tap.current(p.id)).addTo(layer.current));
+    // Delivery cars (GPS trackers): green squares with the car's first letter
+    (cars || []).forEach((c) => L.marker([c.last_lat, c.last_lng], { zIndexOffset: 1000, icon: L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 17],
+      html: `<div style="width:34px;height:34px;box-sizing:border-box;border-radius:8px;background:#0F7B3E;color:#fff;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font:800 15px sans-serif">${escHtml(String(c.nickname || "?").charAt(0))}</div>` }) })
+      .bindTooltip(`${escHtml(c.nickname)} · ${isMoving(c) ? "moving" : "parked"} · ${seenText(c.last_seen)}`).addTo(layer.current));
     const points = pins.map((p) => [p.lat, p.lng]);
     if (line && points.length > 1) L.polyline(points, { color: NAVY, weight: 3, opacity: 0.6, dashArray: "6 8" }).addTo(layer.current);
     // Only re-zoom when the set of pins changes, so a status change doesn't move the map
@@ -50,7 +55,7 @@ function MapView({ pins, home, line, onPin }) {
       fitted.current = key;
       map.current.fitBounds([[home.lat, home.lng], ...points], { padding: [30, 30], maxZoom: 14, animate: false });
     }
-  }, [pins, home, line]);
+  }, [pins, home, line, cars]);
   return <div ref={el} style={{ height: "40vh", minHeight: 240, margin: "10px 12px 0", borderRadius: 12, overflow: "hidden", border: `2px solid ${NAVY}`, position: "relative", zIndex: 0, isolation: "isolate" }} />;
 }
 
@@ -91,6 +96,7 @@ function useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule) 
 }
 
 export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit, onOpenVisit, onOpenCustomer, onCustomerChange, busy }) {
+  const cars = useVehicles();
   const [view, setView] = useState("route");
   const [day, setDay] = useState(() => (new Date().getDay() === 0 ? "Mon" : DAYS[new Date().getDay()])); // Sunday shows Monday
   const [schedule, setSchedule] = useState(null); // customer_id -> row
@@ -208,7 +214,7 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
         })}
       </div>}
       <ErrorBox error={error} onRetry={load} />
-      <MapView pins={pins} home={home} line={view === "route"} onPin={onPin} />
+      <MapView pins={pins} home={home} line={view === "route"} onPin={onPin} cars={cars} />
       <div style={{ padding: "6px 14px 0", fontSize: 12, color: GRAY }}>
         {geoLeft > 0 ? `Looking up map locations… ${geoLeft} left` : noPin > 0 ? `${noPin} without a map location (add a street address and town)` : ""}
       </div>
