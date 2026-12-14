@@ -5,6 +5,7 @@ import useWeather from "./useWeather";
 import { listTasks, setDone } from "./tasksDb";
 import { TaskRow } from "./Tasks";
 import Challenge from "./Challenge";
+import useVehicles, { seenText, isMoving, mapsLink } from "./useVehicles";
 import { useChallengeSales, leftNow } from "./challengeDb";
 import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
 
@@ -53,6 +54,7 @@ function useStops(today) {
 export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, onTeam, children }) {
   const { members, me, pick } = useTeam();
   const weather = useWeather();
+  const cars = useVehicles();
   const [tasks, setTasks] = useState([]);
   useEffect(() => {
     const load = () => listTasks().then(setTasks).catch(() => {});
@@ -126,6 +128,16 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
           </div>
         </>;
       })()}
+      {cars.length > 0 && <div style={{ padding: "12px 14px 0" }}>
+        <div style={label}>Delivery cars</div>
+        <div style={{ ...cardStyle, margin: "6px 0 0", padding: 0, overflow: "hidden" }}>
+          {cars.map((c, i) => <a key={c.imei} href={mapsLink(c)} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", textDecoration: "none", color: NAVY, borderTop: i ? "1px solid #dde5f4" : 0 }}>
+            <span style={{ width: 30, height: 30, borderRadius: 8, background: "#0F7B3E", color: "#fff", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{String(c.nickname || "?").charAt(0)}</span>
+            <span style={{ flex: 1 }}><span style={{ fontWeight: 800 }}>{c.nickname}</span><br /><span style={{ fontSize: 13, color: GRAY }}>{isMoving(c) ? `Moving · ${Math.round(c.last_speed)} mph` : "Parked"} · {seenText(c.last_seen)}</span></span>
+            <span style={{ fontSize: 13, fontWeight: 800 }}>Map</span>
+          </a>)}
+        </div>
+      </div>}
       <div style={{ marginTop: 12 }}>{children}</div>
       <div style={{ padding: "14px 14px 0" }}>
         <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{fmtDate(today)}</div>
