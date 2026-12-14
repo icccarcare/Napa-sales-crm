@@ -53,7 +53,10 @@ const SPEND_OPTIONS = [
   {value:"<250",       label:"🔴  Under $250 / mo",        color:"#dc2626"},
 ];
 // ─── NAPA HOME BASE ───────────────────────────────────────────────────────────
-const NAPA_STORE = { name:"NAPA Auto Parts - Pilot Point", address:"1333 US-377, Pilot Point, TX 76258", lat:33.3998, lng:-96.9601 };
+const NAPA_STORE = { name:"NAPA Auto Parts - Pilot Point", address:"1333 US-377, Pilot Point, TX 76258", lat:33.4090, lng:-96.9415 }; // the lot shared with Big Brand Tire Pilot Point (checked against the GPS tracker Dec 14)
+// Customers with no real map pin yet were saved at this old store point. Treat it as "no pin", not as a place.
+const NO_PIN = { lat:33.3998, lng:-96.9601 };
+const isNoPin = c => !(c.lat&&c.lng) || (Math.abs(c.lat-NO_PIN.lat)<0.00001 && Math.abs(c.lng-NO_PIN.lng)<0.00001);
 
 // Haversine distance in miles
 function distMiles(lat1,lng1,lat2,lng2){
@@ -61,7 +64,7 @@ function distMiles(lat1,lng1,lat2,lng2){
   const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
   return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
-function distFromStore(c){ return c.lat&&c.lng ? distMiles(NAPA_STORE.lat,NAPA_STORE.lng,c.lat,c.lng) : 999; }
+function distFromStore(c){ return !isNoPin(c) ? distMiles(NAPA_STORE.lat,NAPA_STORE.lng,c.lat,c.lng) : 999; }
 
 
 
@@ -1408,7 +1411,7 @@ function CRM({onSignOut}){
               const isOverdue=days!==null&&days<0;
               return<CustomerCard key={c.id} c={c} days={visitDays[c.id]||[]} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>}
                 followUp={c.nextFollowUp?{overdue:isOverdue,text:`${isOverdue?"Overdue":"Follow-up"}: ${formatDate(c.nextFollowUp)}`}:null}
-                reorder={c.isStocking&&(c.inventory||[]).some(i=>i.currentStock<i.parLevel)} mapLink={mapsUrl(c.fullAddress||c.address)} distance={c.lat?`${distFromStore(c).toFixed(1)} mi`:null}
+                reorder={c.isStocking&&(c.inventory||[]).some(i=>i.currentStock<i.parLevel)} mapLink={mapsUrl(c.fullAddress||c.address)} distance={!isNoPin(c)?`${distFromStore(c).toFixed(1)} mi`:null}
                 busy={starting} onOpen={()=>setSelected(c)} onBrief={()=>setShowBrief(c)} onLog={()=>setShowQuickLog(c)} onVisit={()=>startVisit(c)}/>;
             })}
           </div>
@@ -1431,7 +1434,7 @@ function CRM({onSignOut}){
                     <td style={{padding:"8px 11px",fontSize:12,color:"#64748b"}}>{c.town}</td>
                     <td style={{padding:"8px 11px",fontSize:12,color:"#64748b"}}>{c.type}</td>
                     <td style={{padding:"8px 11px",fontSize:12,color:"#64748b"}}>{c.acctNum||"—"}</td>
-                    <td style={{padding:"8px 11px",fontSize:12,color:"#94a3b8"}}>{c.lat?`${distFromStore(c).toFixed(1)} mi`:"—"}</td>
+                    <td style={{padding:"8px 11px",fontSize:12,color:"#94a3b8"}}>{!isNoPin(c)?`${distFromStore(c).toFixed(1)} mi`:"—"}</td>
                     <td style={{padding:"8px 11px",whiteSpace:"nowrap"}}>{c.phone?<a href={`tel:${c.phone}`} onClick={e=>e.stopPropagation()} style={{color:"#16a34a",fontSize:12,fontWeight:700,textDecoration:"none"}}>📞 {c.phone}</a>:<span style={{color:"#d1d5db",fontSize:12}}>—</span>}</td>
                     <td style={{padding:"8px 11px",fontSize:12,color:"#64748b"}}>{c.contact||"—"}</td>
                     <td style={{padding:"8px 11px",fontSize:12,color:"#64748b"}}>{c.repName||"—"}</td>
@@ -1450,7 +1453,7 @@ function CRM({onSignOut}){
 
       </>}
 
-      {tab==="route"&&<RouteTab customers={customers} home={NAPA_STORE} tiers={SPEND_TIERS} tierOf={getSpendTier} busy={starting} onStartVisit={startVisit} onOpenVisit={showVisit} onOpenCustomer={setSelected} onCustomerChange={syncC}/>}
+      {tab==="route"&&<RouteTab customers={customers} home={NAPA_STORE} noPin={NO_PIN} tiers={SPEND_TIERS} tierOf={getSpendTier} busy={starting} onStartVisit={startVisit} onOpenVisit={showVisit} onOpenCustomer={setSelected} onCustomerChange={syncC}/>}
       {tab==="tasks"&&<Tasks customers={customers}/>}
       {tab==="team"&&<TeamBoard/>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}

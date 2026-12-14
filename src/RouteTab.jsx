@@ -6,7 +6,8 @@ import { patchCustomer } from "./visitsDb";
 import useVehicles, { seenText, isMoving } from "./useVehicles";
 import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, WEEK, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column } from "./ui";
 
-const hasPin = (c, home) => !!(c.lat && c.lng) && !(Math.abs(c.lat - home.lat) < 0.00001 && Math.abs(c.lng - home.lng) < 0.00001);
+// A customer saved at the old store point (noPin) has no real map pin yet
+const hasPin = (c, noPin) => !!(c.lat && c.lng) && !(Math.abs(c.lat - noPin.lat) < 0.00001 && Math.abs(c.lng - noPin.lng) < 0.00001);
 const destination = (c) => c.fullAddress || (c.address ? [c.address, c.town, "TX"].filter(Boolean).join(", ") : [c.name, c.town, "TX"].filter(Boolean).join(", "));
 const addressFor = (c) => (c.address && c.town ? `${c.address}, ${c.town}, TX` : c.fullAddress || "");
 const navLink = (c) => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(c))}`;
@@ -60,7 +61,7 @@ function MapView({ pins, home, line, onPin, cars }) {
 }
 
 // Finds map locations for customers that have an address but no real pin (free OpenStreetMap lookup, 1 per second)
-function useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule) {
+function useGeocoder(customers, schedule, home, noPin, onCustomerChange, saveSchedule) {
   const [left, setLeft] = useState(0);
   const latest = useRef({});
   latest.current = { customers, schedule };
@@ -69,7 +70,7 @@ function useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule) 
     if (!ready) return;
     let stop = false;
     (async () => {
-      const todo = latest.current.customers.filter((c) => !hasPin(c, home) && /\d/.test(c.address || "") && addressFor(c) && latest.current.schedule[c.id]?.geo_source !== `miss:${addressFor(c)}`);
+      const todo = latest.current.customers.filter((c) => !hasPin(c, noPin) && /\d/.test(c.address || "") && addressFor(c) && latest.current.schedule[c.id]?.geo_source !== `miss:${addressFor(c)}`);
       for (let i = 0; i < todo.length && !stop; i++) {
         setLeft(todo.length - i);
         const address = addressFor(todo[i]);
@@ -95,7 +96,7 @@ function useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule) 
   return left;
 }
 
-export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit, onOpenVisit, onOpenCustomer, onCustomerChange, busy }) {
+export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStartVisit, onOpenVisit, onOpenCustomer, onCustomerChange, busy }) {
   const cars = useVehicles();
   const [view, setView] = useState("route");
   const [day, setDay] = useState(() => (new Date().getDay() === 0 ? "Mon" : DAYS[new Date().getDay()])); // Sunday shows Monday
@@ -148,7 +149,7 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
     if (error) setError(error);
   }, []);
 
-  const geoLeft = useGeocoder(customers, schedule, home, onCustomerChange, saveSchedule);
+  const geoLeft = useGeocoder(customers, schedule, home, noPin, onCustomerChange, saveSchedule);
 
   const weekly = (c) => !!schedule?.[c.id]?.visit_days?.includes(day);
   const isOn = (c) => (c.id in changes ? changes[c.id] : weekly(c));
@@ -181,11 +182,11 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
   };
 
   const pins = useMemo(() => {
-    if (view === "route") return stops.map((c, i) => ({ c, i })).filter(({ c }) => hasPin(c, home)).map(({ c, i }) => {
+    if (view === "route") return stops.map((c, i) => ({ c, i })).filter(({ c }) => hasPin(c, noPin)).map(({ c, i }) => {
       const s = STATUS[statusOf(c)];
       return { id: c.id, lat: c.lat, lng: c.lng, bg: s.pin, color: s.pinText, label: i + 1, title: c.name };
     });
-    return customers.filter((c) => hasPin(c, home)).map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, bg: tierOf(c.monthlySpend).dot, color: "#fff", label: "", title: `${c.name} · ${tierOf(c.monthlySpend).label}` }));
+    return customers.filter((c) => hasPin(c, noPin)).map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, bg: tierOf(c.monthlySpend).dot, color: "#fff", label: "", title: `${c.name} · ${tierOf(c.monthlySpend).label}` }));
   }, [view, stops, customers, todays, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPin = (id) => {
@@ -193,7 +194,7 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
     document.getElementById(`stop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     setFlash(id); setTimeout(() => setFlash(null), 1500);
   };
-  const noPin = (view === "route" ? stops : customers).filter((c) => !hasPin(c, home)).length;
+  const noPinCount = (view === "route" ? stops : customers).filter((c) => !hasPin(c, noPin)).length;
 
   return (
     <div style={column}>
@@ -216,7 +217,7 @@ export default function RouteTab({ customers, home, tiers, tierOf, onStartVisit,
       <ErrorBox error={error} onRetry={load} />
       <MapView pins={pins} home={home} line={view === "route"} onPin={onPin} cars={cars} />
       <div style={{ padding: "6px 14px 0", fontSize: 12, color: GRAY }}>
-        {geoLeft > 0 ? `Looking up map locations… ${geoLeft} left` : noPin > 0 ? `${noPin} without a map location (add a street address and town)` : ""}
+        {geoLeft > 0 ? `Looking up map locations… ${geoLeft} left` : noPinCount > 0 ? `${noPinCount} without a map location (add a street address and town)` : ""}
       </div>
       {view === "all" && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "8px 12px" }}>
         {tiers.map((t) => <span key={t.label} style={{ background: t.bg, color: t.color, borderRadius: 20, padding: "3px 9px", fontSize: 11, fontWeight: 800 }}>● {t.label}</span>)}
