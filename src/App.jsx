@@ -17,6 +17,7 @@ import Home from "./Home";
 import Tasks from "./Tasks";
 import TeamBoard from "./TeamBoard";
 import { useRepNames } from "./team";
+import useDeliveries, { timeText, dayText, stayText } from "./useDeliveries";
 import printLogo from "./assets/printLogo";
 
 // ─── SPEND TIERS ─────────────────────────────────────────────────────────────
@@ -817,6 +818,17 @@ function ReorderHistoryPanel({customer,onUpdate}){
 }
 
 // ─── CUSTOMER DETAIL MODAL ────────────────────────────────────────────────────
+function DeliveriesPanel({customerId}){
+  const rows=useDeliveries(customerId,8);
+  if(!rows.length)return null;
+  return(
+    <div style={{marginBottom:14,padding:"12px 16px",background:"#f0fdf4",borderRadius:10,border:"1.5px solid #bbf7d0"}}>
+      <div style={{fontWeight:700,fontSize:13,color:"#14532d",marginBottom:8}}>🚚 Deliveries <span style={{color:"#4d7c5f",fontWeight:500,fontSize:12}}>(logged from the car trackers)</span></div>
+      {rows.map(d=><div key={d.id} style={{fontSize:13,color:"#14532d",padding:"4px 0",borderTop:"1px solid #dcfce7"}}><b>{dayText(d.arrived_at)}</b> · {timeText(d.arrived_at)} · {d.car_name} <span style={{color:"#4d7c5f"}}>({stayText(d)})</span></div>)}
+    </div>
+  );
+}
+
 function DetailModal({customer,onClose,onSave,onDelete,onStartVisit}){
   const REPS=useRepNames();
   const [f,setF]=useState({...customer});
@@ -906,6 +918,9 @@ function DetailModal({customer,onClose,onSave,onDelete,onStartVisit}){
 
           {/* Call Log */}
           <CallLogPanel f={f} set={set}/>
+
+          {/* Deliveries from the car trackers */}
+          {f.id!=null&&<DeliveriesPanel customerId={f.id}/>}
 
           {/* Stocking toggle */}
           <div style={{marginBottom:14,padding:"12px 16px",background:"#f0f9ff",borderRadius:10,border:"1.5px solid #bae6fd",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
