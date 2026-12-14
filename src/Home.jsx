@@ -5,7 +5,7 @@ import useWeather from "./useWeather";
 import { listTasks, setDone } from "./tasksDb";
 import { TaskRow } from "./Tasks";
 import Challenge from "./Challenge";
-import useVehicles, { seenText, isMoving, mapsLink } from "./useVehicles";
+import useVehicles, { seenText, isMoving, mapsLink, atStore } from "./useVehicles";
 import useDeliveries, { timeText } from "./useDeliveries";
 import { useChallengeSales, leftNow } from "./challengeDb";
 import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
@@ -135,7 +135,7 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
         <div style={{ ...cardStyle, margin: "6px 0 0", padding: 0, overflow: "hidden" }}>
           {cars.map((c, i) => <a key={c.imei} href={mapsLink(c)} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", textDecoration: "none", color: NAVY, borderTop: i ? "1px solid #dde5f4" : 0 }}>
             <span style={{ width: 30, height: 30, borderRadius: 8, background: "#0F7B3E", color: "#fff", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{String(c.nickname || "?").charAt(0)}</span>
-            <span style={{ flex: 1 }}><span style={{ fontWeight: 800 }}>{c.nickname}</span><br /><span style={{ fontSize: 13, color: GRAY }}>{isMoving(c) ? `Moving · ${Math.round(c.last_speed)} mph` : "Parked"} · {seenText(c.last_seen)}</span>{(() => { const d = drops.find((x) => x.imei === c.imei && new Date(x.arrived_at).toDateString() === new Date().toDateString()); return d ? <><br /><span style={{ fontSize: 13, color: "#0F7B3E", fontWeight: 700 }}>Last delivery: {d.customers?.name || "customer"} · {timeText(d.arrived_at)}</span></> : null; })()}</span>
+            <span style={{ flex: 1 }}><span style={{ fontWeight: 800 }}>{c.nickname}</span><br /><span style={{ fontSize: 13, color: GRAY }}>{isMoving(c) ? `Moving · ${Math.round(c.last_speed)} mph` : atStore(c) ? "At NAPA" : "Parked"} · {seenText(c.last_seen)}</span>{(() => { const d = drops.find((x) => x.imei === c.imei && new Date(x.arrived_at).toDateString() === new Date().toDateString()); return d ? <><br /><span style={{ fontSize: 13, color: "#0F7B3E", fontWeight: 700 }}>Last delivery: {d.customers?.name || "customer"} · {timeText(d.arrived_at)}</span></> : null; })()}</span>
             <span style={{ fontSize: 13, fontWeight: 800 }}>Map</span>
           </a>)}
         </div>

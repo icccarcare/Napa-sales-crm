@@ -3,7 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { supabase } from "./supabase";
 import { patchCustomer } from "./visitsDb";
-import useVehicles, { seenText, isMoving } from "./useVehicles";
+import useVehicles, { seenText, isMoving, atStore } from "./useVehicles";
 import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, WEEK, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column } from "./ui";
 
 const hasPin = (c, home) => !!(c.lat && c.lng) && !(Math.abs(c.lat - home.lat) < 0.00001 && Math.abs(c.lng - home.lng) < 0.00001);
@@ -46,7 +46,7 @@ function MapView({ pins, home, line, onPin, cars }) {
     // Delivery cars (GPS trackers): green squares with the car's first letter
     (cars || []).forEach((c) => L.marker([c.last_lat, c.last_lng], { zIndexOffset: 1000, icon: L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 17],
       html: `<div style="width:34px;height:34px;box-sizing:border-box;border-radius:8px;background:#0F7B3E;color:#fff;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font:800 15px sans-serif">${escHtml(String(c.nickname || "?").charAt(0))}</div>` }) })
-      .bindTooltip(`${escHtml(c.nickname)} · ${isMoving(c) ? "moving" : "parked"} · ${seenText(c.last_seen)}`).addTo(layer.current));
+      .bindTooltip(`${escHtml(c.nickname)} · ${isMoving(c) ? "moving" : atStore(c) ? "at NAPA" : "parked"} · ${seenText(c.last_seen)}`).addTo(layer.current));
     const points = pins.map((p) => [p.lat, p.lng]);
     if (line && points.length > 1) L.polyline(points, { color: NAVY, weight: 3, opacity: 0.6, dashArray: "6 8" }).addTo(layer.current);
     // Only re-zoom when the set of pins changes, so a status change doesn't move the map
