@@ -29,3 +29,10 @@ export function seenText(iso, now = Date.now()) {
 // Moving right now = a recent report with speed above 3 mph
 export const isMoving = (c, now = Date.now()) => c.last_seen && now - new Date(c.last_seen).getTime() < 5 * MIN && Number(c.last_speed) > 3;
 export const mapsLink = (c) => `https://www.google.com/maps/search/?api=1&query=${c.last_lat},${c.last_lng}`;
+
+// Our parking lot is shared with Big Brand Pilot Point, so a car there is simply "at NAPA"
+const LOT = { lat: 33.4090, lng: -96.9415 };
+export function atStore(c) {
+  const dy = (c.last_lat - LOT.lat) * 111320, dx = (c.last_lng - LOT.lng) * 111320 * Math.cos(LOT.lat * Math.PI / 180);
+  return Math.hypot(dx, dy) <= 150;
+}

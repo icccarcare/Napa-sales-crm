@@ -40,7 +40,8 @@ create policy "signed in users read vehicles" on public.bouncie_vehicles for sel
 create policy "signed in users read deliveries" on public.bouncie_deliveries for select to authenticated using (true);
 
 -- Nearest customer with a real map pin within p_radius metres of a point.
--- Ignores customers whose pin is just the store's own location (placeholder), and stops at our own store.
+-- Ignores customers saved at the app's old store point (placeholder, no real pin), and anything within 150 m of
+-- our own parking lot (33.4090, -96.9415, shared with Big Brand Pilot Point): that counts as "at NAPA", not a delivery.
 create or replace function public.nearest_customer(p_lat double precision, p_lng double precision, p_radius numeric default 100)
 returns table (id bigint, name text, distance_m numeric)
 language sql stable
@@ -48,9 +49,9 @@ set search_path to 'public'
 as $$
   with here as (
     select (6371000 * 2 * asin(sqrt(
-      power(sin(radians(33.3998 - p_lat) / 2), 2) +
-      cos(radians(p_lat)) * cos(radians(33.3998)) * power(sin(radians(-96.9601 - p_lng) / 2), 2)
-    )))::numeric as store_dist
+      power(sin(radians(33.4090 - p_lat) / 2), 2) +
+      cos(radians(p_lat)) * cos(radians(33.4090)) * power(sin(radians(-96.9415 - p_lng) / 2), 2)
+    )))::numeric as lot_dist
   )
   select c.id, c.name, d.dist
   from customers c
@@ -64,7 +65,7 @@ as $$
   where c.lat is not null and c.lng is not null
     and not (abs(c.lat - 33.3998) < 0.0003 and abs(c.lng + 96.9601) < 0.0003)
     and d.dist <= p_radius
-    and d.dist < here.store_dist
+    and here.lot_dist > 150
   order by d.dist
   limit 1;
 $$;
