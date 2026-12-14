@@ -18,6 +18,7 @@ import Tasks from "./Tasks";
 import TeamBoard from "./TeamBoard";
 import { useRepNames } from "./team";
 import useDeliveries, { timeText, dayText, stayText } from "./useDeliveries";
+import useCalls, { callTime, callDay, talkText } from "./useCalls";
 import printLogo from "./assets/printLogo";
 
 // ─── SPEND TIERS ─────────────────────────────────────────────────────────────
@@ -821,6 +822,17 @@ function ReorderHistoryPanel({customer,onUpdate}){
 }
 
 // ─── CUSTOMER DETAIL MODAL ────────────────────────────────────────────────────
+function CallsPanel({customerId}){
+  const rows=useCalls(customerId,8);
+  if(!rows.length)return null;
+  return(
+    <div style={{marginBottom:14,padding:"12px 16px",background:"#eff6ff",borderRadius:10,border:"1.5px solid #bfdbfe"}}>
+      <div style={{fontWeight:700,fontSize:13,color:"#1e3a8a",marginBottom:8}}>📞 Phone calls <span style={{color:"#5b74a8",fontWeight:500,fontSize:12}}>(from the store phone log)</span></div>
+      {rows.map(d=><div key={d.id} style={{fontSize:13,color:"#1e3a8a",padding:"4px 0",borderTop:"1px solid #dbeafe"}}><b>{callDay(d.called_at)}</b> · {callTime(d.called_at)} · {d.direction==="in"?"Called us":"We called"} <span style={{color:"#5b74a8"}}>({talkText(d.duration_sec)})</span></div>)}
+    </div>
+  );
+}
+
 function DeliveriesPanel({customerId}){
   const rows=useDeliveries(customerId,8);
   if(!rows.length)return null;
@@ -924,6 +936,7 @@ function DetailModal({customer,onClose,onSave,onDelete,onStartVisit}){
 
           {/* Deliveries from the car trackers */}
           {f.id!=null&&<DeliveriesPanel customerId={f.id}/>}
+          {f.id!=null&&<CallsPanel customerId={f.id}/>}
 
           {/* Stocking toggle */}
           <div style={{marginBottom:14,padding:"12px 16px",background:"#f0f9ff",borderRadius:10,border:"1.5px solid #bae6fd",display:"flex",justifyContent:"space-between",alignItems:"center"}}>

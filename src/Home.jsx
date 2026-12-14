@@ -7,6 +7,7 @@ import { TaskRow } from "./Tasks";
 import Challenge from "./Challenge";
 import useVehicles, { seenText, isMoving, mapsLink, atStore } from "./useVehicles";
 import useDeliveries, { timeText } from "./useDeliveries";
+import useCalls, { callDay, prettyNumber } from "./useCalls";
 import { useChallengeSales, leftNow } from "./challengeDb";
 import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
 
@@ -57,6 +58,7 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
   const weather = useWeather();
   const cars = useVehicles();
   const drops = useDeliveries(null, 12);
+  const calls = useCalls(null, 200);
   const [tasks, setTasks] = useState([]);
   useEffect(() => {
     const load = () => listTasks().then(setTasks).catch(() => {});
@@ -140,6 +142,22 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
           </a>)}
         </div>
       </div>}
+      {calls.length > 0 && (() => {
+        const day = new Date(calls[0].called_at).toDateString();
+        const todays = calls.filter((c) => new Date(c.called_at).toDateString() === day && c.direction === "in");
+        const by = {};
+        todays.forEach((c) => { const k = c.customers?.name || prettyNumber(c.other_number); by[k] = by[k] || { n: 0, known: !!c.customers?.name, who: c.caller_name }; by[k].n++; });
+        const known = Object.entries(by).filter(([, v]) => v.known).sort((a, b) => b[1].n - a[1].n);
+        const unknown = Object.entries(by).filter(([, v]) => !v.known).sort((a, b) => b[1].n - a[1].n);
+        return <div style={{ padding: "12px 14px 0" }}>
+          <div style={label}>Phone calls · {callDay(calls[0].called_at)}</div>
+          <div style={{ ...cardStyle, margin: "6px 0 0", padding: "10px 12px" }}>
+            <div style={{ fontWeight: 800 }}>{todays.length} calls in · {known.reduce((a, [, v]) => a + v.n, 0)} from customers</div>
+            {known.length > 0 && <div style={{ fontSize: 13, color: GRAY, marginTop: 4 }}>{known.map(([k, v]) => v.n > 1 ? `${k} (${v.n})` : k).join(" · ")}</div>}
+            {unknown.length > 0 && <div style={{ fontSize: 13, color: GRAY, marginTop: 4 }}>Not in the CRM: {unknown.map(([k, v]) => `${v.who ? v.who.replace(/^(\[V\]\s*)+/, "") + " " : ""}${k}${v.n > 1 ? ` (${v.n})` : ""}`).join(" · ")}</div>}
+          </div>
+        </div>;
+      })()}
       <div style={{ marginTop: 12 }}>{children}</div>
       <div style={{ padding: "14px 14px 0" }}>
         <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{fmtDate(today)}</div>
