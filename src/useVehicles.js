@@ -6,7 +6,7 @@ export default function useVehicles() {
   const [cars, setCars] = useState([]);
   useEffect(() => {
     let live = true;
-    const load = () => supabase.from("bouncie_vehicles").select("imei, nickname, make, model, last_lat, last_lng, last_speed, last_seen")
+    const load = () => supabase.from("bouncie_vehicles").select("imei, nickname, make, model, last_lat, last_lng, last_speed, last_seen, stats")
       .then(({ data, error }) => { if (live && !error && data) setCars(data.filter((c) => c.last_lat != null && c.last_lng != null).sort((a, b) => String(a.nickname).localeCompare(String(b.nickname)))); });
     load();
     const t = setInterval(load, 30000);
