@@ -8,6 +8,7 @@ import Challenge from "./Challenge";
 import useVehicles, { seenText, isMoving, mapsLink, atStore } from "./useVehicles";
 import useDeliveries, { timeText } from "./useDeliveries";
 import useCalls, { callDay, prettyNumber } from "./useCalls";
+import CallLog from "./CallLog";
 import { useChallengeSales, leftNow } from "./challengeDb";
 import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, cardStyle, column } from "./ui";
 
@@ -59,6 +60,7 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
   const cars = useVehicles();
   const drops = useDeliveries(null, 12);
   const calls = useCalls(null, 200);
+  const [showLog, setShowLog] = useState(false);
   const [tasks, setTasks] = useState([]);
   useEffect(() => {
     const load = () => listTasks().then(setTasks).catch(() => {});
@@ -142,20 +144,25 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
           </a>)}
         </div>
       </div>}
+      {showLog && <CallLog onClose={() => setShowLog(false)} />}
       {calls.length > 0 && (() => {
         const day = new Date(calls[0].called_at).toDateString();
-        const todays = calls.filter((c) => new Date(c.called_at).toDateString() === day && c.direction === "in");
-        const by = {};
-        todays.forEach((c) => { const k = c.customers?.name || prettyNumber(c.other_number); by[k] = by[k] || { n: 0, known: !!c.customers?.name, who: c.caller_name }; by[k].n++; });
-        const known = Object.entries(by).filter(([, v]) => v.known).sort((a, b) => b[1].n - a[1].n);
-        const unknown = Object.entries(by).filter(([, v]) => !v.known).sort((a, b) => b[1].n - a[1].n);
+        const todays = calls.filter((c) => new Date(c.called_at).toDateString() === day);
+        const ins = todays.filter((c) => c.direction === "in");
+        const known = ins.filter((c) => c.customers?.name);
+        const unknown = ins.length - known.length;
+        const top = {};
+        known.forEach((c) => { top[c.customers.name] = (top[c.customers.name] || 0) + 1; });
+        const topList = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3);
         return <div style={{ padding: "12px 14px 0" }}>
           <div style={label}>Phone calls · {callDay(calls[0].called_at)}</div>
-          <div style={{ ...cardStyle, margin: "6px 0 0", padding: "10px 12px" }}>
-            <div style={{ fontWeight: 800 }}>{todays.length} calls in · {known.reduce((a, [, v]) => a + v.n, 0)} from customers</div>
-            {known.length > 0 && <div style={{ fontSize: 13, color: GRAY, marginTop: 4 }}>{known.map(([k, v]) => v.n > 1 ? `${k} (${v.n})` : k).join(" · ")}</div>}
-            {unknown.length > 0 && <div style={{ fontSize: 13, color: GRAY, marginTop: 4 }}>Not in the CRM: {unknown.map(([k, v]) => `${v.who ? v.who.replace(/^(\[V\]\s*)+/, "") + " " : ""}${k}${v.n > 1 ? ` (${v.n})` : ""}`).join(" · ")}</div>}
-          </div>
+          <button onClick={() => setShowLog(true)} style={{ ...cardStyle, margin: "6px 0 0", padding: "12px", width: "100%", textAlign: "left", border: 0, fontFamily: "inherit", cursor: "pointer", display: "block" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", textAlign: "center" }}>
+              {[[ins.length, "in"], [todays.length - ins.length, "out"], [known.length, "customers"], [unknown, "not in CRM"]].map(([n, t]) => <div key={t} style={{ flex: 1 }}><div style={{ fontSize: 24, fontWeight: 800, color: t === "not in CRM" && n ? RED : NAVY }}>{n}</div><div style={{ fontSize: 12, color: GRAY, fontWeight: 700 }}>{t}</div></div>)}
+            </div>
+            {topList.length > 0 && <div style={{ fontSize: 13, color: GRAY, marginTop: 8 }}>Most calls: {topList.map(([k, n]) => n > 1 ? `${k} (${n})` : k).join(" · ")}</div>}
+            <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginTop: 8 }}>See every call ›</div>
+          </button>
         </div>;
       })()}
       <div style={{ marginTop: 12 }}>{children}</div>
