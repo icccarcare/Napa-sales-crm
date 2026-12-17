@@ -32,33 +32,27 @@ import printLogo from "./assets/printLogo";
 // Tiers are based on average monthly sales (last 6 full months). The database
 // calculates each customer's tier automatically when the monthly sales import is applied.
 const SPEND_TIERS = [
-  { value:"15000+",     label:"$15K+",     color:"#7c3aed", bg:"#ede9fe", dot:"#7c3aed" },
-  { value:"5000-15000", label:"$5K–15K",   color:"#16a34a", bg:"#dcfce7", dot:"#16a34a" },
-  { value:"2500-5000",  label:"$2.5K–5K",  color:"#2563eb", bg:"#dbeafe", dot:"#2563eb" },
-  { value:"1000-2500",  label:"$1K–2.5K",  color:"#0891b2", bg:"#cffafe", dot:"#0891b2" },
-  { value:"500-1000",   label:"$500–1K",   color:"#d97706", bg:"#fef3c7", dot:"#d97706" },
-  { value:"250-500",    label:"$250–500",  color:"#ea580c", bg:"#ffedd5", dot:"#ea580c" },
-  { value:"<250",       label:"<$250",     color:"#dc2626", bg:"#fee2e2", dot:"#dc2626" },
-  { value:"",           label:"No Sales",  color:"#6b7280", bg:"#f3f4f6", dot:"#9ca3af" },
+  { value:"10000+",     label:"Gold $10K+",       name:"GOLD",   color:"#8a6200", bg:"#fff1c2", dot:"#e0a800", grad:"linear-gradient(135deg,#3a2a00 0%,#8a6200 35%,#f2b705 62%,#5a4000 100%)", bar:"#ffd24a", text:"#fff" },
+  { value:"5000-10000", label:"Blue $5K–10K",     name:"BLUE",   color:"#1d4ed8", bg:"#dbeafe", dot:"#2563eb", grad:"linear-gradient(135deg,#050a4f 0%,#0b2a9c 45%,#1f5de0 100%)", bar:"#5aa9ff", text:"#fff" },
+  { value:"2500-5000",  label:"Silver $2.5K–5K",  name:"SILVER", color:"#475569", bg:"#e2e8f0", dot:"#94a3b8", grad:"linear-gradient(135deg,#454c58 0%,#9aa3b0 40%,#d9dee6 60%,#5d6573 100%)", bar:"#f1f5f9", text:"#fff" },
+  { value:"<2500",      label:"Red under $2.5K",  name:"RED",    color:"#b91c1c", bg:"#fee2e2", dot:"#dc2626", grad:"linear-gradient(135deg,#3b0000 0%,#a80000 45%,#d41a1a 100%)", bar:"#ff9a9a", text:"#fff" },
+  { value:"",           label:"No Sales",         name:"NO SALES", color:"#6b7280", bg:"#f3f4f6", dot:"#9ca3af", grad:"linear-gradient(135deg,#475569,#64748b)", bar:"#cbd5e1", text:"#fff" },
 ];
-// Old tier values (before Nov 2026) mapped to the closest new tier
-const LEGACY_TIERS = { "1500+":"1000-2500", "750-1500":"500-1000", "500-750":"500-1000" };
+// Old tier values (before Dec 17 2026) mapped to the closest new level
+const LEGACY_TIERS = { "15000+":"10000+", "5000-15000":"5000-10000", "1000-2500":"<2500", "500-1000":"<2500", "250-500":"<2500", "1500+":"<2500", "750-1500":"<2500", "500-750":"<2500" };
 const getSpendTier = spend => {
   const last = SPEND_TIERS[SPEND_TIERS.length-1];
   if(!spend) return last;
   const v = LEGACY_TIERS[spend]||spend;
   return SPEND_TIERS.find(t=>t.value===v)||last;
 };
-// Spend tier dropdown options with colors embedded in label
+// Spend level dropdown options
 const SPEND_OPTIONS = [
-  {value:"",           label:"— Select Spend Tier —",     color:"#6b7280"},
-  {value:"15000+",     label:"🟣  $15,000+ / month",       color:"#7c3aed"},
-  {value:"5000-15000", label:"🟢  $5,000 – $15,000 / mo",  color:"#16a34a"},
-  {value:"2500-5000",  label:"🔵  $2,500 – $5,000 / mo",   color:"#2563eb"},
-  {value:"1000-2500",  label:"🔷  $1,000 – $2,500 / mo",   color:"#0891b2"},
-  {value:"500-1000",   label:"🟡  $500 – $1,000 / mo",     color:"#d97706"},
-  {value:"250-500",    label:"🟠  $250 – $500 / mo",       color:"#ea580c"},
-  {value:"<250",       label:"🔴  Under $250 / mo",        color:"#dc2626"},
+  {value:"",           label:"— Select Spend Level —",        color:"#6b7280"},
+  {value:"10000+",     label:"🥇  Gold: $10,000+ / month",     color:"#8a6200"},
+  {value:"5000-10000", label:"🔵  Blue: $5,000 – $10,000",     color:"#1d4ed8"},
+  {value:"2500-5000",  label:"⚪  Silver: $2,500 – $5,000",    color:"#475569"},
+  {value:"<2500",      label:"🔴  Red: under $2,500",          color:"#b91c1c"},
 ];
 // ─── NAPA HOME BASE ───────────────────────────────────────────────────────────
 const NAPA_STORE = { name:"NAPA Auto Parts - Pilot Point", address:"1333 US-377, Pilot Point, TX 76258", lat:33.4090, lng:-96.9415 }; // the lot shared with Big Brand Tire Pilot Point (checked against the GPS tracker Dec 14)
@@ -1522,14 +1516,15 @@ function CRM({onSignOut}){
           <button onClick={()=>{setSelected(peek);setPeek(null);}} style={{width:"100%",minHeight:48,marginTop:12,borderRadius:12,border:"2px solid #0A0094",background:"#fff",color:"#0A0094",fontWeight:800,fontSize:15,fontFamily:"inherit",cursor:"pointer"}}>Open full details and edit</button>
         </div>
       </div>}
-      {selected&&!wide&&!editing&&(()=>{const c=customers.find(x=>x.id===selected.id)||selected;return<AccountScreen c={c} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>} priBadge={<PriBadge p={c.priority}/>}
-        mapLink={mapsUrl(c.fullAddress||c.address||"")} busy={starting} visitDaysNode={<VisitDays customerId={c.id}/>}
+      {selected&&!wide&&!editing&&(()=>{const c=customers.find(x=>x.id===selected.id)||selected;return<AccountScreen c={c} tier={getSpendTier(c.monthlySpend)} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>} priBadge={<PriBadge p={c.priority}/>}
+        mapLink={mapsUrl(c.fullAddress||c.address||"")} busy={starting} visitDaysNode={<VisitDays customerId={c.id} compact/>}
         onBack={()=>{setSelected(null);setShelfOpen(false);}} onEdit={()=>setEditing(true)} onVisit={()=>startVisit(c)} onBrief={()=>setShowBrief(c)} onLog={()=>setShowQuickLog(c)} onOpenShelf={()=>setShelfOpen(true)}
         sections={[
-          {title:"Call log and visit notes",sub:`${(c.callLog||[]).length} entries`,node:<LiveFields key={"l"+c.id} c={c} onUpdate={updC} Panel={CallLogPanel}/>},
-          {title:"Monthly spend history",node:<LiveFields key={"s"+c.id} c={c} onUpdate={updC} Panel={SpendHistoryPanel}/>},
-          {title:"Deliveries",sub:"From the car trackers",node:<DeliveriesPanel customerId={c.id}/>},
-          {title:"Phone calls",sub:"From the store phone log",node:<CallsPanel customerId={c.id}/>},
+          ...(c.notes?[{icon:"pencil",title:"Notes",sub:c.notes,node:<div style={{fontSize:15,whiteSpace:"pre-wrap"}}>{c.notes}</div>}]:[]),
+          {icon:"clipboard",title:"Call log and visit notes",sub:`${(c.callLog||[]).length} entries`,node:<LiveFields key={"l"+c.id} c={c} onUpdate={updC} Panel={CallLogPanel}/>},
+          {icon:"bars",title:"Monthly spend history",node:<LiveFields key={"s"+c.id} c={c} onUpdate={updC} Panel={SpendHistoryPanel}/>},
+          {icon:"truck",title:"Deliveries",sub:"From the car trackers",node:<DeliveriesPanel customerId={c.id}/>},
+          {icon:"phone",title:"Phone calls",sub:"From the store phone log",node:<CallsPanel customerId={c.id}/>},
         ]}/>;})()}
       {selected&&!wide&&!editing&&shelfOpen&&selected.isStocking&&<ShelfList c={customers.find(x=>x.id===selected.id)||selected} onBack={()=>setShelfOpen(false)} onCount={c=>{setShelfOpen(false);startVisit(c);}} onEditParts={()=>{setShelfOpen(false);setEditing(true);}}/>}
       {selected&&(wide||editing)&&<DetailModal customer={customers.find(x=>x.id===selected.id)||selected} onClose={()=>{setEditing(false);if(wide)setSelected(null);}} onSave={c=>{updC(c);setEditing(false);setSelected(wide?null:c);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);setEditing(false);}}/>}
