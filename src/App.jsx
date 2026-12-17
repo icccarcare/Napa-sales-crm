@@ -1145,9 +1145,9 @@ function NeglectedAlert({customers,onSelectCustomer,onDismiss}){
   const neglected=neglectedList(customers);
   if(!neglected.length)return null;
   return(
-    <div style={{margin:"0 12px 12px",background:"#fff7ed",border:"1.5px solid #f97316",borderRadius:12,overflow:"hidden"}}>
-      <div style={{background:"#ea580c",padding:"10px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-        <div style={{color:"#fff",fontWeight:800,fontSize:13}}>⚠️ {neglected.length} Customer{neglected.length!==1?"s":""} Not Contacted in 60+ Days</div>
+    <div style={{margin:0,background:"#fff7ed",border:"1.5px solid #f97316",borderRadius:16,overflow:"hidden"}}>
+      <div style={{background:"#ea580c",padding:"12px 14px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div style={{color:"#fff",fontWeight:800,fontSize:15}}>{neglected.length} customer{neglected.length!==1?"s":""} not contacted in 60+ days</div>
         <button onClick={onDismiss} style={{background:"none",border:"none",color:"rgba(255,255,255,0.7)",cursor:"pointer",fontSize:16,fontWeight:700}}>✕</button>
       </div>
       <div style={{display:"flex",gap:0,overflowX:"auto",padding:"10px 12px"}}>
@@ -1372,7 +1372,7 @@ function CRM({onSignOut}){
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
       {(tab==="home"||tab==="accounts")&&<AccountsHeader/>}
 
-      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)} onSales={()=>{setTab("sales");window.scrollTo(0,0);}} onCars={()=>{setTab("cars");window.scrollTo(0,0);}} onSearch={()=>{setFocusSearch(true);setTab("accounts");window.scrollTo(0,0);}}>
+      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)} onSearch={()=>{setFocusSearch(true);setTab("accounts");window.scrollTo(0,0);}}>
         {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}
       </Home>}
 
