@@ -13,6 +13,7 @@ import MoreScreen, { CarsScreen, Top } from "./MoreScreen";
 import SalesScreen from "./Sales";
 import Notifications, { Bell } from "./Notifications";
 import AccountsPhone, { useWide, daysSinceContact } from "./AccountsPhone";
+import AccountScreen, { LiveFields } from "./AccountScreen";
 import CallLog from "./CallLog";
 import useTeam from "./team";
 import CustomerCard from "./CustomerCard";
@@ -1277,6 +1278,8 @@ function CRM({onSignOut}){
   const [sortBy,setSortBy]         = useState("spend");
   const [viewMode,setViewMode]     = useState("grid");
   const [selected,setSelected]     = useState(null);
+  const [editing,setEditing]       = useState(false);
+  const [shelfOpen,setShelfOpen]   = useState(false);
   const [showAdd,setShowAdd]       = useState(false);
   const [tab,setTab]               = useState("home");
   const [visitView,setVisitView]   = useState(null);
@@ -1529,7 +1532,20 @@ function CRM({onSignOut}){
           <button onClick={()=>{setSelected(peek);setPeek(null);}} style={{width:"100%",minHeight:48,marginTop:12,borderRadius:12,border:"2px solid #0A0094",background:"#fff",color:"#0A0094",fontWeight:800,fontSize:15,fontFamily:"inherit",cursor:"pointer"}}>Open full details and edit</button>
         </div>
       </div>}
-      {selected   &&<DetailModal customer={selected} onClose={()=>setSelected(null)} onSave={c=>{updC(c);setSelected(null);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);}}/>}
+      {selected&&!wide&&!editing&&(()=>{const c=customers.find(x=>x.id===selected.id)||selected;return<AccountScreen c={c} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>} priBadge={<PriBadge p={c.priority}/>}
+        mapLink={mapsUrl(c.fullAddress||c.address||"")} busy={starting} visitDaysNode={<VisitDays customerId={c.id}/>}
+        onBack={()=>{setSelected(null);setShelfOpen(false);}} onEdit={()=>setEditing(true)} onVisit={()=>startVisit(c)} onBrief={()=>setShowBrief(c)} onLog={()=>setShowQuickLog(c)} onOpenShelf={()=>setShelfOpen(true)}
+        sections={[
+          {title:"Call log and visit notes",sub:`${(c.callLog||[]).length} entries`,node:<LiveFields key={"l"+c.id} c={c} onUpdate={updC} Panel={CallLogPanel}/>},
+          {title:"Monthly spend history",node:<LiveFields key={"s"+c.id} c={c} onUpdate={updC} Panel={SpendHistoryPanel}/>},
+          {title:"Deliveries",sub:"From the car trackers",node:<DeliveriesPanel customerId={c.id}/>},
+          {title:"Phone calls",sub:"From the store phone log",node:<CallsPanel customerId={c.id}/>},
+        ]}/>;})()}
+      {selected&&!wide&&!editing&&shelfOpen&&selected.isStocking&&<div style={{position:"fixed",inset:0,zIndex:160,background:"#f2f4fa",overflowY:"auto",padding:"calc(env(safe-area-inset-top) + 10px) 12px 90px"}}>
+        <button onClick={()=>setShelfOpen(false)} style={{minHeight:44,padding:"0 16px",borderRadius:12,border:0,background:"#0A0094",color:"#fff",fontWeight:800,fontSize:15,fontFamily:"inherit",marginBottom:6}}>‹ Back</button>
+        <InvPanel customer={customers.find(x=>x.id===selected.id)||selected} onUpdate={updC} onStartVisit={startVisit}/>
+      </div>}
+      {selected&&(wide||editing)&&<DetailModal customer={customers.find(x=>x.id===selected.id)||selected} onClose={()=>{setEditing(false);if(wide)setSelected(null);}} onSave={c=>{updC(c);setEditing(false);setSelected(wide?null:c);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);setEditing(false);}}/>}
       {showAdd    &&<AddModal    onClose={()=>setShowAdd(false)}  onAdd={addC}/>}
       {showInv    &&<InvDash     customers={customers} onUpdate={updC} onClose={()=>setShowInv(false)} onPrint={()=>{setShowInv(false);setShowPrint(true);}} onStartVisit={startVisit}/>}
       {showPrint  &&<InvPrintModal customers={customers}          onClose={()=>setShowPrint(false)}/>}
