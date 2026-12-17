@@ -86,10 +86,10 @@ function SpendBanner({ c, tier }) {
 
 export function categorySummary(items) {
   const m = new Map();
-  items.forEach((i) => { const k = i.category || "Other"; const r = m.get(k) || { name: k, have: 0, par: 0, count: 0, low: 0 }; r.have += i.currentStock || 0; r.par += i.parLevel || 0; r.count++; if (i.currentStock < i.parLevel) r.low++; m.set(k, r); });
+  items.forEach((i) => { const k = i.category || "Other"; const r = m.get(k) || { name: k, have: 0, par: 0, count: 0, low: 0, ok: 0 }; r.have += i.currentStock || 0; r.par += i.parLevel || 0; r.count++; if (i.currentStock < i.parLevel) r.low++; else r.ok++; m.set(k, r); });
   return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
-export const barColor = (have, par) => { const p = par ? have / par : 1; return p >= 1 ? "#1f9d4c" : p < 0.3 ? "#c62828" : "#d99a00"; };
+export const barColor = (ok, count) => { const p = count ? ok / count : 1; return p >= 1 ? "#1f9d4c" : p < 0.3 ? "#c62828" : "#d99a00"; };
 
 function Legend() {
   return (
@@ -156,12 +156,12 @@ export default function AccountScreen({ c, tier, status, spend, priBadge, mapLin
             {low.length > 0 && <button onClick={onVisit} style={{ width: "100%", marginTop: 12, background: "#fdecea", border: 0, borderRadius: 10, padding: "11px 12px", display: "flex", alignItems: "center", gap: 8, color: "#c62828", fontSize: 16, fontWeight: 800, fontFamily: "inherit", cursor: "pointer", boxShadow: "inset 0 0 0 1px #f6c9c5" }}><Icon name="warn" size={20} />Reorder needed<span style={{ flex: 1 }} /><span style={{ fontSize: 14 }}>Build pick sheet ›</span></button>}
             <div style={{ marginTop: 6 }}>
               {cats.map((k) => {
-                const pct = Math.max(3, Math.min(100, k.par ? (k.have / k.par) * 100 : 100));
-                const col = barColor(k.have, k.par);
+                const pct = Math.max(3, Math.min(100, k.count ? (k.ok / k.count) * 100 : 100));
+                const col = barColor(k.ok, k.count);
                 return (
                   <div key={k.name} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: "1px solid #e8ecf6" }}>
-                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 16, fontWeight: 800 }}>{k.name}</div><div style={{ height: 7, borderRadius: 4, background: "#dfe5f5", marginTop: 6, boxShadow: "inset 0 1px 2px rgba(0,0,0,.12)" }}><div style={{ width: `${pct}%`, height: "100%", borderRadius: 4, background: col }} /></div></div>
-                    <div style={{ textAlign: "right", flex: "none", width: 104, fontSize: 14, fontWeight: 800, color: col }}>{k.have} of {k.par} in stock</div>
+                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 16, fontWeight: 800 }}>{k.name}</div><div style={{ fontSize: 13, color: "#555f82", fontWeight: 600 }}>{k.count} part numbers</div><div style={{ height: 7, borderRadius: 4, background: "#dfe5f5", marginTop: 5, boxShadow: "inset 0 1px 2px rgba(0,0,0,.12)" }}><div style={{ width: `${pct}%`, height: "100%", borderRadius: 4, background: col }} /></div></div>
+                    <div style={{ textAlign: "right", flex: "none", width: 96, fontSize: 14, fontWeight: 800, color: col }}>{k.low ? `${k.low} to order` : "All stocked"}</div>
                   </div>
                 );
               })}

@@ -34,15 +34,15 @@ export default function ShelfList({ c, onBack, onCount, onEditParts }) {
         </div>
         {groups.length === 0 && <div style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, marginTop: 8, padding: 30, textAlign: "center", color: GRAY }}>{view === "reorder" ? "Nothing needs reordering." : "No matching parts."}</div>}
         {groups.map((g) => {
-          const col = barColor(g.have, g.par), pct = Math.max(3, Math.min(100, g.par ? (g.have / g.par) * 100 : 100)), op = isOpen(g.name);
+          const col = barColor(g.ok, g.count), pct = Math.max(3, Math.min(100, g.count ? (g.ok / g.count) * 100 : 100)), op = isOpen(g.name);
           return (
             <div key={g.name} style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, marginTop: 10, overflow: "hidden" }}>
               <button onClick={() => setOpen((o) => ({ ...o, [g.name]: !op }))} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", border: 0, background: "none", fontFamily: "inherit", cursor: "pointer", textAlign: "left", borderLeft: `5px solid ${YELLOW}` }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>{g.name} <span style={{ color: "#555f82", fontWeight: 600, fontSize: 14 }}>({g.count})</span></div>
+                  <div style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>{g.name} <span style={{ color: "#555f82", fontWeight: 600, fontSize: 14 }}>· {g.count} part numbers</span></div>
                   <div style={{ height: 7, borderRadius: 4, background: "#dfe5f5", marginTop: 7 }}><div style={{ width: `${pct}%`, height: "100%", borderRadius: 4, background: col }} /></div>
                 </div>
-                <div style={{ textAlign: "right", flex: "none" }}><div style={{ fontSize: 14, fontWeight: 800, color: col }}>{g.have} of {g.par}</div>{g.low > 0 && <div style={{ fontSize: 12, fontWeight: 800, color: RED }}>{g.low} to order</div>}</div>
+                <div style={{ textAlign: "right", flex: "none" }}><div style={{ fontSize: 14, fontWeight: 800, color: col }}>{g.low ? `${g.low} to order` : "All stocked"}</div></div>
                 <span style={{ color: NAVY, display: "flex", transform: op ? "rotate(90deg)" : "none" }}><Icon name="chevron" size={20} /></span>
               </button>
               {op && g.rows.slice(0, 200).map((i) => {
