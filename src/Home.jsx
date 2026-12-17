@@ -148,7 +148,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
     return last ? `${Math.floor((new Date() - new Date(last + "T12:00:00")) / 86400000)} days` : "Never logged";
   };
   // Banner card: gradient banner with art, white panel below
-  const Shell = ({ tone = "navy", icon, title, subtitle, art, artW = "58%", onClick, children }) => {
+  const Shell = ({ tone = "navy", icon, title, subtitle, art, artW = "40%", onClick, children }) => {
     const orange = tone === "orange";
     const Tag = onClick ? "button" : "div";
     return (
@@ -157,8 +157,8 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
           {art && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: artW, WebkitMaskImage: "linear-gradient(to left,#000 62%,transparent)", maskImage: "linear-gradient(to left,#000 62%,transparent)" }}>{art}</span>}
           <span style={{ display: "flex", flex: "none" }}><Icon name={icon} size={38} /></span>
           <span style={{ width: 3, alignSelf: "stretch", margin: "26px 0", borderRadius: 2, background: YELLOW, flex: "none" }} />
-          <span style={{ position: "relative", minWidth: 0, maxWidth: "62%" }}>
-            <span style={{ display: "block", fontSize: 19, fontWeight: 800, lineHeight: 1.15, textShadow: "0 2px 4px rgba(0,0,0,.35)" }}>{title}</span>
+          <span style={{ position: "relative", minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 18, fontWeight: 800, lineHeight: 1.15, whiteSpace: "pre-line", textShadow: "0 2px 4px rgba(0,0,0,.35)" }}>{title}</span>
             {subtitle && <span style={{ display: "block", fontSize: 15, fontWeight: 600, opacity: 0.92, marginTop: 2 }}>{subtitle}</span>}
           </span>
         </div>
@@ -206,7 +206,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
           <span style={{ width: 46, height: 46, borderRadius: 13, background: "linear-gradient(#1aa14f,#0b6b32)", color: "#fff", fontWeight: 800, fontSize: 24, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", boxShadow: "0 2px 0 #08521f" }}>{String(c.nickname || "?").charAt(0)}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontSize: 21, fontWeight: 800, color: NAVY, lineHeight: 1.1 }}>{c.nickname}</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: "#555f82", marginTop: 3 }}><Icon name={isMoving(c) ? "route" : "pin"} size={16} />{where} · {seenText(c.last_seen)}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#555f82", marginTop: 3, whiteSpace: "nowrap" }}><Icon name={isMoving(c) ? "route" : "pin"} size={15} />{where} · {seenText(c.last_seen)}</span>
             {drop && <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 800, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
             {(fuel != null || hasMil) && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, marginTop: 5, whiteSpace: "nowrap" }}>
               {fuel != null && <span style={{ display: "flex", alignItems: "center", gap: 5, color: low ? RED : "#555f82", fontWeight: 700 }}><Icon name="fuel" size={17} />{Math.round(fuel)}% fuel</span>}
@@ -246,7 +246,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         </div>
       </Shell>;
     })(),
-    neglectedList.length > 0 && <Shell key="quiet" tone="orange" icon="people" title={`${neglectedList.length} NOT CONTACTED`} subtitle="customers · 60+ days" art={<CalendarArt />} artW="40%">
+    neglectedList.length > 0 && <Shell key="quiet" tone="orange" icon="people" title={`${neglectedList.length} NOT\nCONTACTED`} subtitle="customers · 60+ days" art={<CalendarArt />} artW="40%">
       {neglectedList.slice(0, 3).map((c, i) => (
         <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 10px", borderTop: i ? "1px solid #f6dcc4" : 0 }}>
           <span style={{ color: NAVY, display: "flex", flex: "none" }}><Icon name="store" size={26} /></span>
