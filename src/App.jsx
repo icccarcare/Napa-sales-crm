@@ -7,7 +7,7 @@ import VisitLog from "./VisitLog";
 import RouteTab from "./RouteTab";
 import VisitDays from "./VisitDays";
 import { openVisit } from "./visitsDb";
-import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
+import { BottomNav, HomeContext, isoDate, errorText, Icon } from "./ui";
 import AccountsHeader from "./AccountsHeader";
 import MoreScreen, { CarsScreen, Top } from "./MoreScreen";
 import SalesScreen from "./Sales";
@@ -127,7 +127,7 @@ const btn  = (bg,color="#fff")=>({padding:"9px 18px",background:bg,border:"none"
 // ─── ATOMS ────────────────────────────────────────────────────────────────────
 function PriBadge({p}){const c=priorityConfig[p]||{bg:"#f3f4f6",text:"#374151",dot:"#9ca3af"};return<span style={{background:c.bg,color:c.text,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700,display:"inline-flex",alignItems:"center",gap:4}}><span style={{width:6,height:6,borderRadius:"50%",background:c.dot,display:"inline-block"}}/>{p}</span>;}
 function StsBadge({s}){const bg=statusColors[s]||"#9ca3af";const txt=statusTextColors[s]||"#fff";return<span style={{background:bg,color:txt,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700}}>{s||"Unset"}</span>;}
-function SpendBadge({spend}){const t=getSpendTier(spend);return<span style={{background:t.bg,color:t.color,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700,display:"inline-flex",alignItems:"center",gap:4}}><span style={{width:6,height:6,borderRadius:"50%",background:t.dot,display:"inline-block"}}/>{t.label}</span>;}
+function SpendBadge({spend}){const t=getSpendTier(spend);const g={"Gold":["linear-gradient(#ffe27a,#f2b705)","#3a2a00"],"Blue":["linear-gradient(#5aa0ff,#1f5de0)","#fff"],"Silver":["linear-gradient(#f4f6f9,#b9c0cb)","#2b3340"],"Red":["linear-gradient(#ff6b6b,#d41a1a)","#fff"]}[t.name[0]+t.name.slice(1).toLowerCase()];return<span style={{background:g?g[0]:t.bg,color:g?g[1]:t.color,padding:"3px 10px",borderRadius:20,fontSize:12,fontWeight:800,display:"inline-flex",alignItems:"center",gap:4,boxShadow:g?"0 2px 0 rgba(0,0,0,.2)":"none"}}>{t.label}</span>;}
 function AddrLink({addr,style={}}){if(!addr)return<span style={{color:"#9ca3af"}}>—</span>;return<a href={mapsUrl(addr)} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{color:"#2563eb",fontSize:13,fontWeight:500,textDecoration:"none",display:"inline-flex",alignItems:"center",gap:3,...style}} onMouseEnter={e=>e.currentTarget.style.textDecoration="underline"} onMouseLeave={e=>e.currentTarget.style.textDecoration="none"}>📍 {addr}</a>;}
 function Fld({label,children}){return<div><label style={lbl}>{label}</label>{children}</div>;}
 
@@ -1513,7 +1513,7 @@ function CRM({onSignOut}){
             followUp={peek.nextFollowUp?{overdue:daysUntil(peek.nextFollowUp)<0,text:`${daysUntil(peek.nextFollowUp)<0?"Overdue":"Follow-up"}: ${formatDate(peek.nextFollowUp)}`}:null}
             reorder={peek.isStocking&&(peek.inventory||[]).some(i=>i.currentStock<i.parLevel)} mapLink={mapsUrl(peek.fullAddress||peek.address)} distance={!isNoPin(peek)?`${distFromStore(peek).toFixed(1)} mi`:null}
             busy={starting} onOpen={()=>{setSelected(peek);setPeek(null);}} onBrief={()=>{setShowBrief(peek);setPeek(null);}} onLog={()=>{setShowQuickLog(peek);setPeek(null);}} onVisit={()=>{const c=peek;setPeek(null);startVisit(c);}}/>
-          <button onClick={()=>{setSelected(peek);setPeek(null);}} style={{width:"100%",minHeight:48,marginTop:12,borderRadius:12,border:"2px solid #0A0094",background:"#fff",color:"#0A0094",fontWeight:800,fontSize:15,fontFamily:"inherit",cursor:"pointer"}}>Open full details and edit</button>
+          <button onClick={()=>{setSelected(peek);setPeek(null);}} style={{width:"100%",minHeight:52,marginTop:12,borderRadius:14,border:"2px solid #0A0094",background:"#fff",color:"#0A0094",fontWeight:800,fontSize:16,fontFamily:"inherit",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><Icon name="pencil" size={20}/>Open full details and edit</button>
         </div>
       </div>}
       {selected&&!wide&&!editing&&(()=>{const c=customers.find(x=>x.id===selected.id)||selected;return<AccountScreen c={c} tier={getSpendTier(c.monthlySpend)} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>} priBadge={<PriBadge p={c.priority}/>}
