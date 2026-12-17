@@ -130,7 +130,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
   ];
 
   // Swipeable status cards under the greeting: hello, cars, calls, quiet customers
-  const slideBox = { flex: "0 0 88%", scrollSnapAlign: "start", minWidth: 0 };
+  const slideBox = { flex: "0 0 91%", scrollSnapAlign: "start", minWidth: 0 };
   const [slide, setSlide] = useState(0);
   const track = useRef(null);
   const onScroll = (e) => {
@@ -149,11 +149,11 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
     return (
       <Tag onClick={onClick} style={{ ...slideBox, display: "flex", flexDirection: "column", padding: "0 5px 5px", border: 0, borderRadius: 22, boxSizing: "border-box", textAlign: "left", fontFamily: "inherit", cursor: onClick ? "pointer" : "default", background: orange ? "linear-gradient(180deg,#e8540a,#c23f00)" : "linear-gradient(180deg,#0e1fb8,#0A0094 60%,#060066)", boxShadow: "0 0 0 3px #fff, 0 6px 16px rgba(10,0,148,.25)" }}>
         <div style={{ position: "relative", minHeight: 92, display: "flex", alignItems: "center", gap: 12, padding: "0 12px", color: "#fff", overflow: "hidden", background: orange ? "linear-gradient(100deg,#d94a06 20%,rgba(217,74,6,0) 75%)" : "linear-gradient(100deg,rgba(6,0,102,.9) 30%,rgba(6,0,102,0) 80%)" }}>
-          {art}
+          {art && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "36%", WebkitMaskImage: "linear-gradient(to left,#000 55%,transparent)", maskImage: "linear-gradient(to left,#000 55%,transparent)" }}>{art}</span>}
           <span style={{ display: "flex", flex: "none" }}><Icon name={icon} size={38} /></span>
           <span style={{ width: 3, alignSelf: "stretch", margin: "26px 0", borderRadius: 2, background: YELLOW, flex: "none" }} />
-          <span style={{ position: "relative", minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 21, fontWeight: 800, lineHeight: 1.15, textShadow: "0 2px 4px rgba(0,0,0,.35)" }}>{title}</span>
+          <span style={{ position: "relative", minWidth: 0, maxWidth: "62%" }}>
+            <span style={{ display: "block", fontSize: 19, fontWeight: 800, lineHeight: 1.15, textShadow: "0 2px 4px rgba(0,0,0,.35)" }}>{title}</span>
             {subtitle && <span style={{ display: "block", fontSize: 15, fontWeight: 600, opacity: 0.92, marginTop: 2 }}>{subtitle}</span>}
           </span>
         </div>
@@ -198,17 +198,17 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         const where = isMoving(c) ? `Moving – ${Math.round(c.last_speed)} mph` : atStore(c) ? "At NAPA" : "Parked";
         const low = fuel != null && fuel < 25;
         return <div key={c.imei} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 14px", borderTop: i ? "1px solid #e3e8f5" : 0 }}>
-          <span style={{ width: 52, height: 52, borderRadius: 14, background: "linear-gradient(#1aa14f,#0b6b32)", color: "#fff", fontWeight: 800, fontSize: 26, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", boxShadow: "0 2px 0 #08521f" }}>{String(c.nickname || "?").charAt(0)}</span>
+          <span style={{ width: 46, height: 46, borderRadius: 13, background: "linear-gradient(#1aa14f,#0b6b32)", color: "#fff", fontWeight: 800, fontSize: 24, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", boxShadow: "0 2px 0 #08521f" }}>{String(c.nickname || "?").charAt(0)}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontSize: 21, fontWeight: 800, color: NAVY, lineHeight: 1.1 }}>{c.nickname}</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: "#555f82", marginTop: 3 }}><Icon name={isMoving(c) ? "route" : "pin"} size={16} />{where} – {seenText(c.last_seen)}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: "#555f82", marginTop: 3 }}><Icon name={isMoving(c) ? "route" : "pin"} size={16} />{where} · {seenText(c.last_seen)}</span>
             {drop && <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 800, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
             {(fuel != null || hasMil) && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, marginTop: 5, flexWrap: "wrap" }}>
               {fuel != null && <span style={{ display: "flex", alignItems: "center", gap: 5, color: low ? RED : "#555f82", fontWeight: 700 }}><Icon name="fuel" size={17} />{Math.round(fuel)}% fuel</span>}
               {hasMil && <span style={{ display: "flex", alignItems: "center", gap: 5, color: engineOn ? RED : "#0b6b32", fontWeight: 800 }}><Icon name="engine" size={17} />{engineOn ? "Check engine" : "Engine OK"}{!engineOn && <Icon name="check" size={16} />}</span>}
             </span>}
           </span>
-          <button onClick={() => setCarOpen(c)} style={{ ...outBtn, flex: "none", minHeight: 46 }}>Trips ›</button>
+          <button onClick={() => setCarOpen(c)} style={{ ...outBtn, flex: "none", minHeight: 44, padding: "0 12px" }}>Trips ›</button>
         </div>;
       })}
     </Shell>,
@@ -236,24 +236,26 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         </div>}
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px 12px", borderTop: "1px solid #e3e8f5", marginTop: "auto" }}>
           <span style={{ color: NAVY, display: "flex" }}><Icon name="personplus" size={26} /></span>
-          <span style={{ flex: 1, fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.2 }}>{unknown > 0 ? `Add the ${unknown} Unknown Caller${unknown === 1 ? "" : "s"} ›` : "See every call ›"}</span>
-          <span style={{ ...outBtn, minHeight: 44 }}><Icon name="clipboard" size={18} />Call Log ›</span>
+          <span style={{ flex: 1, fontSize: 15, fontWeight: 800, color: NAVY, lineHeight: 1.2 }}>{unknown > 0 ? `Add ${unknown} unknown caller${unknown === 1 ? "" : "s"} ›` : "See every call ›"}</span>
+          <span style={{ ...outBtn, minHeight: 42, padding: "0 12px" }}>Call Log ›</span>
         </div>
       </Shell>;
     })(),
-    neglectedList.length > 0 && <Shell key="quiet" tone="orange" icon="people" title={`${neglectedList.length} CUSTOMER${neglectedList.length === 1 ? "" : "S"} NOT CONTACTED`} subtitle="IN 60+ DAYS" art={<CalendarArt />}>
+    neglectedList.length > 0 && <Shell key="quiet" tone="orange" icon="people" title={`${neglectedList.length} NOT CONTACTED`} subtitle="customers · 60+ days" art={<CalendarArt />}>
       {neglectedList.slice(0, 3).map((c, i) => (
-        <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderTop: i ? "1px solid #f6dcc4" : 0 }}>
-          <span style={{ color: NAVY, display: "flex", flex: "none" }}><Icon name="store" size={30} /></span>
-          <button onClick={() => onOpenCustomer(c)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}><span style={{ display: "block", fontSize: 17, fontWeight: 800, color: NAVY, lineHeight: 1.15 }}>{c.name}</span><span style={{ display: "block", fontSize: 14, color: "#555f82" }}>{c.town}</span></button>
-          <span style={{ flex: "none", fontSize: 14, fontWeight: 800, color: "#b3261e", background: "#fde1d6", borderRadius: 10, padding: "6px 10px" }}>{dayAgo(c)}</span>
-          {c.phone ? <a href={`tel:${c.phone}`} aria-label={`Call ${c.name}`} style={{ ...roundBtn }}><Icon name="phone" size={22} /></a> : <span style={{ ...roundBtn, opacity: 0.35 }}><Icon name="phone" size={22} /></span>}
-          <button onClick={() => onOpenCustomer(c)} aria-label={`Open ${c.name}`} style={roundBtn}><Icon name="user" size={22} /></button>
+        <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 10px", borderTop: i ? "1px solid #f6dcc4" : 0 }}>
+          <span style={{ color: NAVY, display: "flex", flex: "none" }}><Icon name="store" size={26} /></span>
+          <button onClick={() => onOpenCustomer(c)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.15 }}>{c.name}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}><span style={{ fontSize: 13, color: "#555f82" }}>{c.town}</span><span style={{ fontSize: 12, fontWeight: 800, color: "#b3261e", background: "#fde1d6", borderRadius: 8, padding: "2px 8px" }}>{dayAgo(c)}</span></span>
+          </button>
+          {c.phone ? <a href={`tel:${c.phone}`} aria-label={`Call ${c.name}`} style={{ ...roundBtn }}><Icon name="phone" size={20} /></a> : <span style={{ ...roundBtn, opacity: 0.35 }}><Icon name="phone" size={20} /></span>}
+          <button onClick={() => onOpenCustomer(c)} aria-label={`Open ${c.name}`} style={roundBtn}><Icon name="user" size={20} /></button>
         </div>
       ))}
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px", borderTop: "1px solid #f6dcc4", marginTop: "auto" }}>
-        <button onClick={onSearch} style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: "none", border: 0, padding: 0, color: NAVY, fontWeight: 800, fontSize: 16, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}><Icon name="people" size={26} />See All {neglectedList.length} Accounts ›</button>
-        <button onClick={onCalls} style={{ ...outBtn, background: "linear-gradient(#1a0ccf,#0A0094)", color: "#fff", border: 0, boxShadow: "0 3px 0 #04004a" }}><Icon name="phone" size={18} />Start Calling List</button>
+        <button onClick={onSearch} style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: "none", border: 0, padding: 0, color: NAVY, fontWeight: 800, fontSize: 16, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}><Icon name="people" size={24} />See all {neglectedList.length} ›</button>
+        <button onClick={onCalls} style={{ ...outBtn, background: "linear-gradient(#1a0ccf,#0A0094)", color: "#fff", border: 0, boxShadow: "0 3px 0 #04004a" }}><Icon name="phone" size={18} />Calling list</button>
       </div>
     </Shell>,
   ].filter(Boolean);
@@ -265,7 +267,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         Search customers, phones, parts
       </button>
 
-      <div ref={track} onScroll={onScroll} style={{ display: "flex", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, margin: "10px -16px 0", padding: "6px 16px 8px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+      <div ref={track} onScroll={onScroll} style={{ display: "flex", alignItems: "flex-start", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, margin: "10px -16px 0", padding: "6px 16px 8px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
         {slides}
       </div>
       {slides.length > 1 && <div style={{ display: "flex", justifyContent: "center", gap: 6, paddingTop: 10 }}>
