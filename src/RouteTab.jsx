@@ -31,6 +31,37 @@ function dateForDay(day) {
   d.setDate(d.getDate() + ((DAYS.indexOf(day) - d.getDay() + 7) % 7));
   return isoDate(d);
 }
+// Best order: shortest loop from the store through every stop that has a map pin (straight-line miles, then a 2-opt tidy-up)
+const miles = (a, b) => {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(x));
+};
+function bestOrder(list, home, noPin) {
+  const pinned = list.filter((c) => hasPin(c, noPin)), loose = list.filter((c) => !hasPin(c, noPin));
+  if (pinned.length < 2) return { order: list, miles: 0 };
+  const pts = [home, ...pinned]; // index 0 = the store
+  const d = (i, j) => miles(pts[i], pts[j]);
+  let tour = [0], left = pinned.map((_, i) => i + 1);
+  while (left.length) { // nearest neighbour
+    const here = tour[tour.length - 1];
+    left.sort((a, b) => d(here, a) - d(here, b));
+    tour.push(left.shift());
+  }
+  tour.push(0); // back to the store
+  let better = true;
+  while (better) { // 2-opt: untangle crossing legs
+    better = false;
+    for (let i = 1; i < tour.length - 2; i++) for (let k = i + 1; k < tour.length - 1; k++) {
+      if (d(tour[i - 1], tour[k]) + d(tour[i], tour[k + 1]) < d(tour[i - 1], tour[i]) + d(tour[k], tour[k + 1]) - 1e-9) {
+        tour = [...tour.slice(0, i), ...tour.slice(i, k + 1).reverse(), ...tour.slice(k + 1)];
+        better = true;
+      }
+    }
+  }
+  const total = tour.slice(1).reduce((n, j, i) => n + d(tour[i], j), 0);
+  return { order: [...tour.slice(1, -1).map((j) => pinned[j - 1]), ...loose], miles: total };
+}
 const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 function MapView({ pins, home, line, onPin, cars }) {
@@ -186,6 +217,23 @@ export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStar
     await clearForDate(c);
     await saveSchedule(c.id, { visit_days: days.includes(day) ? days.filter((d) => d !== day) : [...days, day] });
   };
+  const [undo, setUndo] = useState(null); // { day, prev: [{id, n}], miles, skipped }
+  const optimize = () => {
+    const done = stops.filter((c) => statusOf(c) === "done"), todo = stops.filter((c) => statusOf(c) !== "done");
+    const { order: best, miles: mi } = bestOrder(todo, home, noPin);
+    const list = [...done, ...best];
+    const prev = stops.map((c, n) => ({ id: c.id, n: scheduleRef.current[c.id]?.day_order?.[day] }));
+    list.forEach((c, n) => saveSchedule(c.id, { day_order: { ...scheduleRef.current[c.id]?.day_order, [day]: n + 1 } }));
+    setUndo({ day, prev, miles: mi, loose: todo.filter((c) => !hasPin(c, noPin)).length });
+  };
+  const undoOptimize = () => {
+    undo.prev.forEach(({ id, n }) => {
+      const o = { ...scheduleRef.current[id]?.day_order };
+      if (n == null) delete o[undo.day]; else o[undo.day] = n;
+      saveSchedule(id, { day_order: o });
+    });
+    setUndo(null);
+  };
   const move = (i, dir) => {
     const list = [...stops];
     [list[i], list[i + dir]] = [list[i + dir], list[i]];
@@ -244,6 +292,13 @@ export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStar
           {schedule && <button onClick={() => setEditing(true)} style={pill(true)}>＋ Add stops</button>}
           {stops.length > 1 && <button onClick={() => setReorder((r) => !r)} style={pill(reorder)}>{reorder ? "Done" : "Reorder"}</button>}
         </div>
+        {stops.length > 2 && !reorder && <div style={{ padding: "10px 12px 0" }}>
+          <button onClick={optimize} style={{ width: "100%", minHeight: 48, borderRadius: 14, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: SHADOW }}><Icon name="route" size={20} />Best order · shortest drive from the store</button>
+        </div>}
+        {undo && undo.day === day && <div style={{ margin: "10px 12px 0", padding: "10px 12px", borderRadius: 14, background: "#e3f4ea", color: "#0b6b32", display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 700 }}>
+          <span style={{ flex: 1, lineHeight: 1.3 }}>Stops put in the shortest order: about {Math.round(undo.miles)} mi round trip from the store (straight-line estimate).{undo.loose > 0 ? ` ${undo.loose} stop${undo.loose === 1 ? "" : "s"} with no map location went last.` : ""}</span>
+          <button onClick={undoOptimize} style={{ border: 0, background: "#fff", color: NAVY, fontWeight: 800, borderRadius: 10, padding: "8px 12px", fontFamily: "inherit", cursor: "pointer" }}>Undo</button>
+        </div>}
         {schedule && stops.length === 0 && <div style={{ padding: 28, textAlign: "center", color: GRAY }}>No stops for {day} yet. Tap ＋ Add stops.</div>}
 
         {stops.map((c, i) => {
