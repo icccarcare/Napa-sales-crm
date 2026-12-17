@@ -3,7 +3,8 @@ import { NAVY, YELLOW, RED, GRAY, BODY, WEEK, DAYS, fmtDate, Icon } from "./ui";
 const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
 const stop = (fn) => (e) => { e.stopPropagation(); fn?.(); };
 const circle = { width: 48, height: 48, borderRadius: 24, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", textDecoration: "none", cursor: "pointer", padding: 0 };
-const action = { flex: 1, minHeight: 48, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 14, border: "1.5px solid #dfe5f5", background: "linear-gradient(#fff,#f4f6fc)", color: NAVY, fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer", textDecoration: "none", boxShadow: "0 1px 2px rgba(10,0,148,.08)" };
+const action = { flex: 1, minHeight: 56, whiteSpace: "nowrap", flexShrink: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, border: "2px solid #d5ddf3", background: "linear-gradient(#fff,#f1f4fb)", color: NAVY, fontSize: 15, fontWeight: 800, fontFamily: "inherit", cursor: "pointer", textDecoration: "none", boxShadow: "0 2px 0 #c9d3ec, 0 4px 8px rgba(10,0,148,.08)" };
+const ico = (n) => <span style={{ display: "flex", flex: "none" }}><Icon name={n} size={20} /></span>;
 
 export default function CustomerCard({ c, days, status, spend, followUp, reorder, mapLink, distance, busy, onOpen, onBrief, onLog, onVisit }) {
   const today = DAYS[new Date().getDay()];
@@ -51,10 +52,9 @@ export default function CustomerCard({ c, days, status, spend, followUp, reorder
       </div>}
 
       <div style={{ display: "flex", gap: 8, padding: "14px 16px 16px", marginTop: "auto" }} onClick={(e) => e.stopPropagation()}>
-        {c.phone && <a href={`tel:${c.phone}`} style={action}><Icon name="phone" size={18} />Call</a>}
-        <button onClick={stop(onBrief)} style={action}><Icon name="shelf" size={18} />Brief</button>
-        <button onClick={stop(onLog)} style={action}><Icon name="clipboard" size={18} />Quick Log</button>
-        <button disabled={busy} onClick={stop(onVisit)} style={{ ...action, background: "linear-gradient(#e11d1d,#b30000)", borderColor: "#b30000", color: "#fff", boxShadow: "0 3px 0 #7a0000" }}><Icon name="pin" size={18} />Visit</button>
+        <button onClick={stop(onBrief)} style={action}>{ico("shelf")}Brief</button>
+        <button onClick={stop(onLog)} style={action}>{ico("clipboard")}Quick Log</button>
+        <button disabled={busy} onClick={stop(onVisit)} style={{ ...action, flex: 1.25, fontSize: 17, background: "linear-gradient(180deg,#f0382e 0%,#d10f0f 45%,#a80000 100%)", border: "2px solid #8f0000", color: "#fff", boxShadow: "inset 0 1px 0 rgba(255,255,255,.45), 0 4px 0 #6e0000, 0 8px 14px rgba(180,0,0,.35)", textShadow: "0 1px 2px rgba(0,0,0,.35)", opacity: busy ? 0.7 : 1 }}>{ico("pin")}Visit</button>
       </div>
     </div>
   );
