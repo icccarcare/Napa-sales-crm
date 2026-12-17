@@ -1410,7 +1410,7 @@ function CRM({onSignOut}){
         filters={phoneFilters} setF={setPhoneFilter} onReset={resetFilters}
         options={{towns:townsOf(customers),priorities:PRIORITIES,statuses:STATUSES.filter(Boolean),reps:REPS.filter(Boolean),tiers:SPEND_TIERS,sorts:[["spend","Spend $"],["priority","Priority"],["rating","Rating"],["followup","Follow-up date"],["distance","Distance"],["name","Name A–Z"]]}}
         needs={needsIds} tierOf={v=>getSpendTier(v)} navUrl={c=>{const a=c.fullAddress||c.address;return a?mapsUrl(a):null;}}
-        onPeek={setPeek} onOpen={setSelected}/>}
+        onPeek={setPeek} onOpen={setSelected} onSavePhone={(c,phone)=>updC({...c,phone})}/>}
 
       {tab==="accounts"&&wide&&<>
 

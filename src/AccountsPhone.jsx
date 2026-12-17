@@ -64,9 +64,32 @@ function FilterSheet({ onClose, filters, setF, options, count, onReset }) {
   );
 }
 
+// Small box to type a missing phone number
+function PhoneSheet({ c, onClose, onSave }) {
+  const [v, setV] = useState("");
+  const digits = v.replace(/\D/g, "");
+  const ok = digits.length >= 7;
+  const save = () => { if (!ok) return; onSave(digits.length === 10 ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : v.trim()); };
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(16,22,64,.45)", display: "flex", alignItems: "flex-end" }}>
+      <div role="dialog" aria-label="Add phone number" onClick={(e) => e.stopPropagation()} style={{ width: "100%", background: "#f3f6fb", borderRadius: "20px 20px 0 0", padding: "10px 18px calc(env(safe-area-inset-bottom) + 18px)", boxShadow: "0 -8px 30px rgba(0,0,0,.25)" }}>
+        <div style={{ width: 44, height: 5, borderRadius: 3, background: "#c8d3e8", margin: "0 auto 12px" }} />
+        <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>Add a phone number</div>
+        <div style={{ fontSize: 14, color: GRAY, marginTop: 2 }}>{c.name}</div>
+        <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} type="tel" inputMode="tel" autoFocus placeholder="940-555-1234" style={{ width: "100%", boxSizing: "border-box", marginTop: 14, height: 54, borderRadius: 14, border: "1.5px solid #c8d3e8", background: "#fff", padding: "0 16px", fontSize: 20, fontWeight: 700, color: NAVY, fontFamily: "inherit", outline: "none" }} />
+        <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+          <button onClick={onClose} style={{ flex: 1, minHeight: 52, borderRadius: 14, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 16, fontFamily: "inherit", cursor: "pointer" }}>Cancel</button>
+          <button onClick={save} disabled={!ok} style={{ flex: 2, minHeight: 52, borderRadius: 14, border: 0, background: ok ? YELLOW : "#e6e9f2", color: ok ? NAVY : "#9aa3bd", fontWeight: 800, fontSize: 17, fontFamily: "inherit", cursor: ok ? "pointer" : "default", boxShadow: ok ? "0 3px 0 #c9a200" : "none" }}>Save number</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // The phone Accounts screen: search, quick chips, clean rows with Navigate and Call
-export default function AccountsPhone({ list, counts, chip, setChip, search, setSearch, focusSearch, setFocusSearch, filters, setF, options, onReset, onPeek, onOpen, navUrl, tierOf, needs, showMine }) {
+export default function AccountsPhone({ list, counts, chip, setChip, search, setSearch, focusSearch, setFocusSearch, filters, setF, options, onReset, onPeek, onOpen, onSavePhone, navUrl, tierOf, needs, showMine }) {
   const [sheet, setSheet] = useState(false);
+  const [phoneFor, setPhoneFor] = useState(null);
   const drops = useDeliveries(null, 40);
   const calls = useCalls(null, 300);
   const todayStr = new Date().toDateString();
@@ -143,11 +166,12 @@ export default function AccountsPhone({ list, counts, chip, setChip, search, set
                 : <button onClick={() => onOpen(c)} aria-label={`Add an address for ${c.name}`} title="Add an address" style={{ ...circle, background: "#fff", border: "2px dashed #b6c0d8", color: "#8a95b3", fontSize: 22, fontWeight: 700 }}>+</button>}
               {c.phone
                 ? <a href={`tel:${c.phone}`} aria-label={`Call ${c.name}`} style={{ ...circle, background: NAVY, color: "#fff" }}><PhoneIcon /></a>
-                : <span aria-hidden="true" style={{ ...circle, background: "#eef1f8", color: "#b6c0d8" }}><PhoneIcon /></span>}
+                : <button onClick={() => setPhoneFor(c)} aria-label={`Add a phone number for ${c.name}`} title="Add a phone number" style={{ ...circle, background: "#eef1f8", border: "2px dashed #b6c0d8", color: "#8a95b3" }}><PhoneIcon /></button>}
             </div>
           );
         })}
       </div>
+      {phoneFor && <PhoneSheet c={phoneFor} onClose={() => setPhoneFor(null)} onSave={(v) => { onSavePhone(phoneFor, v); setPhoneFor(null); }} />}
       {sheet && <FilterSheet onClose={() => setSheet(false)} filters={filters} setF={setF} options={options} count={list.length} onReset={onReset} />}
     </div>
   );
