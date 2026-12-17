@@ -246,7 +246,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         </div>
       </Shell>;
     })(),
-    neglectedList.length > 0 && <Shell key="quiet" tone="orange" icon="people" title={`${neglectedList.length} NOT CONTACTED`} subtitle="customers · 60+ days" art={<CalendarArt />} artW="46%">
+    neglectedList.length > 0 && <Shell key="quiet" tone="orange" icon="people" title={`${neglectedList.length} NOT CONTACTED`} subtitle="customers · 60+ days" art={<CalendarArt />} artW="40%">
       {neglectedList.slice(0, 3).map((c, i) => (
         <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 10px", borderTop: i ? "1px solid #f6dcc4" : 0 }}>
           <span style={{ color: NAVY, display: "flex", flex: "none" }}><Icon name="store" size={26} /></span>
