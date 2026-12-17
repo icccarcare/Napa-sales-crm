@@ -30,13 +30,13 @@ export default function Challenge({ challenge, reportDate, sales }) {
   const undo = async () => { const id = popup.sale.id; setPopup(null); try { await undoSale(id); } catch (e) { setError(e.message || String(e)); } };
 
   return (
-    <div style={{ margin: "10px 12px 0" }}>
-      <div style={{ background: NAVY, color: "#fff", borderRadius: "12px 12px 0 0", padding: "12px 14px" }}>
+    <div style={{ margin: 0 }}>
+      <div style={{ background: NAVY, color: "#fff", borderRadius: "16px 16px 0 0", padding: "14px 16px" }}>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".06em", color: YELLOW }}>SELL-OUT CHALLENGE</div>
         <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{challenge.title.replace(/^Sell-out challenge:\s*/i, "")}</div>
         <div style={{ fontSize: 12, marginTop: 4 }}>{allOut ? "All sold out. A new set is coming." : "Runs until every item is sold"} · {challenge.bonus}</div>
       </div>
-      <div style={{ background: "#fff", border: `1.5px solid ${LINE}`, borderTop: 0, borderRadius: "0 0 12px 12px", overflow: "hidden" }}>
+      <div style={{ background: "#fff", boxShadow: "0 1px 3px rgba(10,0,148,.14)", borderRadius: "0 0 16px 16px", overflow: "hidden" }}>
         {challenge.items.map((i, k) => {
           const left = leftNow(i, sales, reportDate);
           const out = left <= 0;

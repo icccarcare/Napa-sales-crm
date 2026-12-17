@@ -103,15 +103,33 @@ export const searchStyle = { width: "100%", boxSizing: "border-box", padding: "1
 export const cardStyle = { background: "#fff", borderRadius: 12, border: `1.5px solid ${LINE}`, margin: "10px 12px 0", padding: 12 };
 export const column = { maxWidth: 640, margin: "0 auto" };
 
+// Simple line icons (same look as the design mockups)
+const ICONS = {
+  home: <><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-6h4v6" /></>,
+  accounts: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
+  route: <><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z" /><path d="M9 4v14M15 6v14" /></>,
+  tasks: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12l3 3 5-6" /></>,
+  more: <><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>,
+};
+export function Icon({ name, size = 24 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[name]}</svg>;
+}
+
 export function BottomNav({ tab, setTab }) {
+  // Screens opened from More still light up the More button
+  const active = ["sales", "cars", "team", "log", "more"].includes(tab) ? "more" : tab;
   return (
     <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 60, background: "#fff", borderTop: `1px solid ${LINE}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div style={{ ...column, display: "flex" }}>
-        {[["accounts", "🏢", "Accounts"], ["route", "🗺️", "Route"], ["tasks", "✅", "Tasks"], ["log", "📋", "Visit Log"]].map(([k, icon, label]) => (
-          <button key={k} onClick={() => { setTab(k); window.scrollTo(0, 0); }} style={{ flex: 1, padding: "8px 0 9px", border: 0, background: "none", cursor: "pointer", fontFamily: "inherit", color: tab === k ? RED : GRAY, fontWeight: tab === k ? 800 : 600, fontSize: 13 }}>
-            <div style={{ fontSize: 21 }}>{icon}</div>{label}
-          </button>
-        ))}
+        {[["home", "Home"], ["accounts", "Accounts"], ["route", "Route"], ["tasks", "Tasks"], ["more", "More"]].map(([k, label]) => {
+          const on = active === k;
+          return (
+            <button key={k} onClick={() => { setTab(k); window.scrollTo(0, 0); }} aria-current={on ? "page" : undefined} style={{ position: "relative", flex: 1, minHeight: 56, padding: "7px 0 8px", border: 0, background: "none", cursor: "pointer", fontFamily: "inherit", color: on ? NAVY : GRAY, fontWeight: on ? 800 : 600, fontSize: 12, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+              {on && <span style={{ position: "absolute", top: 0, left: "28%", right: "28%", height: 3, borderRadius: "0 0 3px 3px", background: NAVY }} />}
+              <Icon name={k} />{label}
+            </button>
+          );
+        })}
       </div>
     </nav>
   );
