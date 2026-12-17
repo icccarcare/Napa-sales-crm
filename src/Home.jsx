@@ -11,14 +11,18 @@ import useCalls, { callDay } from "./useCalls";
 import CallLog from "./CallLog";
 import VehicleScreen from "./VehicleScreen";
 import { useChallengeSales, leftNow } from "./challengeDb";
-import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, column } from "./ui";
+import { NAVY, RED, YELLOW, GREEN, GRAY, GOLD_LIGHT, isoDate, fmtDate, ErrorBox, column, Icon } from "./ui";
+import { SunsetArt, WeatherArt, VanArt, PhoneArt, CalendarArt } from "./HomeArt";
 
 const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
 const pct = (n) => `${Number(n).toFixed(1)}%`;
-const SHADOW = "0 1px 3px rgba(10,0,148,.14)";
+const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
+const GOLD_BTN = "linear-gradient(#ffd75e,#f5b800)";
+const HEAD = "linear-gradient(180deg,#0e00b8 0%,#0A0094 55%,#060066 100%)";
 const label = { fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".06em" };
 const card = { background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: 16, boxSizing: "border-box" };
 const big = { fontSize: 32, fontWeight: 800, color: NAVY, lineHeight: 1.1, marginTop: 6 };
+const roundBtn = { width: 42, height: 42, borderRadius: 12, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none", cursor: "pointer", padding: 0, textDecoration: "none" };
 const sub = { fontSize: 13, color: GRAY, marginTop: 6, lineHeight: 1.35 };
 
 // Section heading: small caps title on the left, optional link on the right
@@ -36,12 +40,12 @@ function Section({ title, right, onRight, children }) {
   );
 }
 
-function Bar({ value, goal, mark }) {
+function Bar({ value, goal, mark, color }) {
   const w = (n) => `${Math.min(100, Math.max(0, (n / goal) * 100))}%`;
   return (
-    <div style={{ position: "relative", height: 8, background: "#dfe6f5", borderRadius: 4, marginTop: 12 }}>
-      <div style={{ width: w(value), height: "100%", background: NAVY, borderRadius: 4 }} />
-      {mark != null && <div title="Plan to date" style={{ position: "absolute", left: w(mark), top: -3, width: 3, height: 14, background: RED }} />}
+    <div style={{ position: "relative", height: 10, background: "#dfe6f5", borderRadius: 5, marginTop: 12, boxShadow: "inset 0 1px 2px rgba(0,0,0,.12)" }}>
+      <div style={{ width: w(value), height: "100%", background: color || "linear-gradient(#2a1fd6,#0A0094)", borderRadius: 5 }} />
+      {mark != null && <div title="Plan to date" style={{ position: "absolute", left: w(mark), top: -3, width: 3, height: 16, background: "#101640" }} />}
     </div>
   );
 }
@@ -117,6 +121,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
   const t0 = isoDate();
   const mine = me ? tasks.filter((t) => !t.done && t.assigned_to === me.id && t.due_date && t.due_date <= t0).sort((a, b) => a.due_date.localeCompare(b.due_date)) : null;
 
+  const tileIcons = ["truck", "phone", "people", "tag"];
   const tiles = [
     ["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute, NAVY],
     ["Overdue follow-ups", overdue, "tap for call list", onCalls, overdue > 0 ? RED : NAVY],
@@ -126,8 +131,6 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
 
   // Swipeable status cards under the greeting: hello, cars, calls, quiet customers
   const slideBox = { flex: "0 0 88%", scrollSnapAlign: "start", minWidth: 0 };
-  const slideCard = { ...slideBox, ...card, display: "flex", flexDirection: "column", padding: 0, overflow: "hidden" };
-  const slideHead = (t, right) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "14px 16px 6px" }}><span style={label}>{t}</span>{right}</div>;
   const [slide, setSlide] = useState(0);
   const track = useRef(null);
   const onScroll = (e) => {
@@ -139,45 +142,76 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
     const last = c.lastVisit && c.lastCall ? (c.lastVisit > c.lastCall ? c.lastVisit : c.lastCall) : (c.lastVisit || c.lastCall || "");
     return last ? `${Math.floor((new Date() - new Date(last + "T12:00:00")) / 86400000)} days` : "Never logged";
   };
+  // Banner card: gradient banner with art, white panel below
+  const Shell = ({ tone = "navy", icon, title, subtitle, art, onClick, children }) => {
+    const orange = tone === "orange";
+    const Tag = onClick ? "button" : "div";
+    return (
+      <Tag onClick={onClick} style={{ ...slideBox, display: "flex", flexDirection: "column", padding: "0 5px 5px", border: 0, borderRadius: 22, boxSizing: "border-box", textAlign: "left", fontFamily: "inherit", cursor: onClick ? "pointer" : "default", background: orange ? "linear-gradient(180deg,#e8540a,#c23f00)" : "linear-gradient(180deg,#0e1fb8,#0A0094 60%,#060066)", boxShadow: "0 0 0 3px #fff, 0 6px 16px rgba(10,0,148,.25)" }}>
+        <div style={{ position: "relative", minHeight: 92, display: "flex", alignItems: "center", gap: 12, padding: "0 12px", color: "#fff", overflow: "hidden", background: orange ? "linear-gradient(100deg,#d94a06 20%,rgba(217,74,6,0) 75%)" : "linear-gradient(100deg,rgba(6,0,102,.9) 30%,rgba(6,0,102,0) 80%)" }}>
+          {art}
+          <span style={{ display: "flex", flex: "none" }}><Icon name={icon} size={38} /></span>
+          <span style={{ width: 3, alignSelf: "stretch", margin: "26px 0", borderRadius: 2, background: YELLOW, flex: "none" }} />
+          <span style={{ position: "relative", minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 21, fontWeight: 800, lineHeight: 1.15, textShadow: "0 2px 4px rgba(0,0,0,.35)" }}>{title}</span>
+            {subtitle && <span style={{ display: "block", fontSize: 15, fontWeight: 600, opacity: 0.92, marginTop: 2 }}>{subtitle}</span>}
+          </span>
+        </div>
+        <div style={{ flex: 1, background: orange ? "#fff7ee" : "#fff", borderRadius: 17, overflow: "hidden", color: "#101640", display: "flex", flexDirection: "column", width: "100%" }}>{children}</div>
+      </Tag>
+    );
+  };
+  const outBtn = { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 14px", borderRadius: 12, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" };
   const slides = [
-    <div key="hello" style={{ ...slideBox, background: NAVY, color: "#fff", borderRadius: 16, padding: 16, boxSizing: "border-box" }}>
-        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", color: "#f6d860" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</div>
-        <div style={{ fontSize: 24, fontWeight: 800, marginTop: 2 }}>{greet}{me ? `, ${me.name}` : ""}</div>
-        {weather && <div style={{ marginTop: 10, background: "rgba(255,255,255,.14)", borderRadius: 10, padding: "9px 12px" }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>{weather.temp}° and {String(weather.words).toLowerCase()} in Pilot Point</div>
-          {weather.tip && <div style={{ fontSize: 13, marginTop: 2, opacity: .9 }}>{weather.tip}</div>}
-        </div>}
-        {members.length > 0 && <div style={{ marginTop: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", opacity: .75, marginBottom: 8 }}>Who's using it?</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {members.map((m) => {
-            const on = me?.id === m.id;
-            return <button key={m.id} onClick={() => pick(on ? null : m)} aria-pressed={on} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "3px 12px 3px 3px", borderRadius: 999, border: 0, background: on ? "#fff" : "rgba(255,255,255,.14)", color: on ? NAVY : "#fff", fontWeight: 800, fontSize: 13, fontFamily: "inherit", cursor: "pointer" }}>
-              <span style={{ width: 28, height: 28, borderRadius: "50%", background: m.color, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>{m.name[0]}</span>{m.name}
-            </button>;
-          })}
+    <div key="hello" style={{ ...slideBox, position: "relative", overflow: "hidden", borderRadius: 22, color: "#fff", boxSizing: "border-box", padding: 16, boxShadow: "0 0 0 3px #fff, 0 6px 16px rgba(10,0,148,.3)" }}>
+      <SunsetArt />
+      <div style={{ position: "relative" }}>
+        <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", textShadow: "0 1px 3px rgba(0,0,0,.5)" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</div>
+        <div style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.1, marginTop: 2, textShadow: "0 2px 6px rgba(0,0,0,.5)" }}>{greet}{me ? `, ${me.name}` : ""}</div>
+        {weather && <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 12, background: "rgba(10,10,120,.55)", border: "1px solid rgba(255,255,255,.35)", backdropFilter: "blur(4px)", borderRadius: 14, padding: "9px 12px" }}>
+          <WeatherArt words={weather.words} />
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 800 }}>{weather.temp}° and {String(weather.words).toLowerCase()} in Pilot Point</div>
+            {weather.tip && <div style={{ fontSize: 14, marginTop: 1, opacity: 0.92 }}>{weather.tip}</div>}
           </div>
         </div>}
-      </div>,
-    cars.length > 0 && <div key="cars" style={slideCard}>
-      {slideHead("Delivery cars")}
+        <div style={{ height: 3, margin: "12px 0 10px", borderRadius: 2, background: "linear-gradient(90deg,#FFC836,rgba(255,200,54,0))" }} />
+        {members.length > 0 && <>
+          <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8, textShadow: "0 1px 3px rgba(0,0,0,.5)" }}>Who's using it?</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {members.map((m) => {
+              const on = me?.id === m.id;
+              return <button key={m.id} onClick={() => pick(on ? null : m)} aria-pressed={on} style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: 46, padding: "4px 20px 4px 4px", borderRadius: 999, border: on ? 0 : "1px solid rgba(255,255,255,.35)", background: on ? GOLD_BTN : "rgba(20,20,140,.55)", color: on ? "#1a1a1a" : "#fff", fontWeight: 800, fontSize: 17, fontFamily: "inherit", cursor: "pointer", boxShadow: on ? "0 3px 0 #c9a200" : "none" }}>
+                <span style={{ width: 38, height: 38, borderRadius: "50%", background: m.color, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 17, fontWeight: 800, boxShadow: "0 0 0 2px rgba(255,255,255,.85)" }}>{m.name[0]}</span>{m.name}
+              </button>;
+            })}
+          </div>
+        </>}
+      </div>
+    </div>,
+    cars.length > 0 && <Shell key="cars" icon="truck" title="DELIVERY CARS" art={<VanArt />}>
       {cars.map((c, i) => {
         const drop = drops.find((x) => x.imei === c.imei && new Date(x.arrived_at).toDateString() === new Date().toDateString());
         const fuel = c.stats?.fuelLevel;
-        const engine = c.stats?.mil?.milOn ? "Check engine light is on" : c.stats?.mil ? "Engine OK" : null;
-        const extra = [fuel != null ? `${Math.round(fuel)}% fuel` : null, engine].filter(Boolean).join(" · ");
-        return <button key={c.imei} onClick={() => setCarOpen(c)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 16px", background: "#fff", border: 0, borderTop: i ? "1px solid #eef2f9" : 0, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-          <span style={{ width: 36, height: 36, borderRadius: 10, background: "#0F7B3E", color: "#fff", fontWeight: 800, fontSize: 17, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{String(c.nickname || "?").charAt(0)}</span>
+        const engineOn = c.stats?.mil?.milOn;
+        const hasMil = !!c.stats?.mil;
+        const where = isMoving(c) ? `Moving – ${Math.round(c.last_speed)} mph` : atStore(c) ? "At NAPA" : "Parked";
+        const low = fuel != null && fuel < 25;
+        return <div key={c.imei} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 14px", borderTop: i ? "1px solid #e3e8f5" : 0 }}>
+          <span style={{ width: 52, height: 52, borderRadius: 14, background: "linear-gradient(#1aa14f,#0b6b32)", color: "#fff", fontWeight: 800, fontSize: 26, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", boxShadow: "0 2px 0 #08521f" }}>{String(c.nickname || "?").charAt(0)}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: NAVY }}>{c.nickname}</span>
-            <span style={{ display: "block", fontSize: 13, color: GRAY }}>{isMoving(c) ? `Moving · ${Math.round(c.last_speed)} mph` : atStore(c) ? "At NAPA" : "Parked"} · {seenText(c.last_seen)}</span>
-            {drop && <span style={{ display: "block", fontSize: 13, color: "#0F7B3E", fontWeight: 700, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
-            {extra && <span style={{ display: "block", fontSize: 12, color: c.stats?.mil?.milOn || (fuel != null && fuel < 25) ? RED : GRAY, marginTop: 3 }}>{extra}</span>}
+            <span style={{ display: "block", fontSize: 21, fontWeight: 800, color: NAVY, lineHeight: 1.1 }}>{c.nickname}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: "#555f82", marginTop: 3 }}><Icon name={isMoving(c) ? "route" : "pin"} size={16} />{where} – {seenText(c.last_seen)}</span>
+            {drop && <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 800, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
+            {(fuel != null || hasMil) && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, marginTop: 5, flexWrap: "wrap" }}>
+              {fuel != null && <span style={{ display: "flex", alignItems: "center", gap: 5, color: low ? RED : "#555f82", fontWeight: 700 }}><Icon name="fuel" size={17} />{Math.round(fuel)}% fuel</span>}
+              {hasMil && <span style={{ display: "flex", alignItems: "center", gap: 5, color: engineOn ? RED : "#0b6b32", fontWeight: 800 }}><Icon name="engine" size={17} />{engineOn ? "Check engine" : "Engine OK"}{!engineOn && <Icon name="check" size={16} />}</span>}
+            </span>}
           </span>
-          <span style={{ fontSize: 13, fontWeight: 800, color: NAVY }}>Trips ›</span>
-        </button>;
+          <button onClick={() => setCarOpen(c)} style={{ ...outBtn, flex: "none", minHeight: 46 }}>Trips ›</button>
+        </div>;
       })}
-    </div>,
+    </Shell>,
     calls.length > 0 && (() => {
       const day = new Date(calls[0].called_at).toDateString();
       const todays = calls.filter((c) => new Date(c.called_at).toDateString() === day);
@@ -187,27 +221,41 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
       const top = {};
       known.forEach((c) => { top[c.customers.name] = (top[c.customers.name] || 0) + 1; });
       const topList = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3);
-      return <button key="calls" onClick={() => setShowLog(true)} style={{ ...slideCard, border: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer", padding: 0 }}>
-        {slideHead(`Phone calls · ${callDay(calls[0].called_at)}`)}
-        <div style={{ padding: "6px 16px 16px" }}>
-          <div style={{ display: "flex", textAlign: "center" }}>
-            {[[ins.length, "in"], [todays.length - ins.length, "out"], [known.length, "customers"], [unknown, "not in CRM"]].map(([n, t]) => <div key={t} style={{ flex: 1 }}><div style={{ fontSize: 26, fontWeight: 800, color: t === "not in CRM" && n ? RED : NAVY }}>{n}</div><div style={{ fontSize: 12, color: GRAY }}>{t}</div></div>)}
-          </div>
-          {topList.length > 0 && <div style={sub}>Most calls: {topList.map(([k, n]) => n > 1 ? `${k} (${n})` : k).join(" · ")}</div>}
-          <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginTop: 10 }}>{unknown > 0 ? `Add the ${unknown} unknown caller${unknown === 1 ? "" : "s"} ›` : "See every call ›"}</div>
+      const stats = [[ins.length, "In", "callin", "#e3f4ea", "#0b6b32", NAVY], [todays.length - ins.length, "Out", "callout", "#e1ecfb", "#1d4ed8", NAVY], [known.length, "Customers", "people", "#e1ecfb", "#1d4ed8", NAVY], [unknown, "Not in CRM", "personplus", "#fdecea", "#c62828", unknown ? "#c62828" : NAVY]];
+      return <Shell key="calls" icon="phone" title="PHONE CALLS" subtitle={callDay(calls[0].called_at)} art={<PhoneArt />} onClick={() => setShowLog(true)}>
+        <div style={{ display: "flex", padding: "14px 6px 12px" }}>
+          {stats.map(([n, t, ic, bg, fg, nc], k) => <div key={t} style={{ flex: 1, textAlign: "center", borderLeft: k ? "1px solid #e3e8f5" : 0 }}>
+            <div style={{ fontSize: 34, fontWeight: 800, color: nc, lineHeight: 1.05 }}>{n}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#101640" }}>{t}</div>
+            <span style={{ display: "inline-flex", marginTop: 6, width: 46, height: 36, borderRadius: 12, background: bg, color: fg, alignItems: "center", justifyContent: "center" }}><Icon name={ic} size={22} /></span>
+          </div>)}
         </div>
-      </button>;
+        {topList.length > 0 && <div style={{ display: "flex", gap: 10, padding: "10px 14px", borderTop: "1px solid #e3e8f5" }}>
+          <span style={{ color: NAVY, display: "flex", marginTop: 1 }}><Icon name="bars" size={26} /></span>
+          <div><div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>Most Calls:</div><div style={{ fontSize: 14, color: "#555f82", lineHeight: 1.35 }}>{topList.map(([k, n]) => `${k} (${n})`).join(" • ")}</div></div>
+        </div>}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px 12px", borderTop: "1px solid #e3e8f5", marginTop: "auto" }}>
+          <span style={{ color: NAVY, display: "flex" }}><Icon name="personplus" size={26} /></span>
+          <span style={{ flex: 1, fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.2 }}>{unknown > 0 ? `Add the ${unknown} Unknown Caller${unknown === 1 ? "" : "s"} ›` : "See every call ›"}</span>
+          <span style={{ ...outBtn, minHeight: 44 }}><Icon name="clipboard" size={18} />Call Log ›</span>
+        </div>
+      </Shell>;
     })(),
-    neglectedList.length > 0 && <div key="quiet" style={{ ...slideCard, background: "#fff7ed", border: "1.5px solid #f97316" }}>
-      <div style={{ background: "#ea580c", color: "#fff", fontSize: 15, fontWeight: 800, padding: "12px 16px" }}>{neglectedList.length} customer{neglectedList.length === 1 ? "" : "s"} not contacted in 60+ days</div>
+    neglectedList.length > 0 && <Shell key="quiet" tone="orange" icon="people" title={`${neglectedList.length} CUSTOMER${neglectedList.length === 1 ? "" : "S"} NOT CONTACTED`} subtitle="IN 60+ DAYS" art={<CalendarArt />}>
       {neglectedList.slice(0, 3).map((c, i) => (
-        <button key={c.id} onClick={() => onOpenCustomer(c)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "11px 16px", background: "transparent", border: 0, borderTop: i ? "1px solid #fed7aa" : 0, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-          <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 15, fontWeight: 800, color: NAVY }}>{c.name}</span><span style={{ display: "block", fontSize: 12, color: GRAY }}>{c.town}</span></span>
-          <span style={{ fontSize: 12, fontWeight: 800, color: "#c2410c" }}>{dayAgo(c)}</span>
-        </button>
+        <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderTop: i ? "1px solid #f6dcc4" : 0 }}>
+          <span style={{ color: NAVY, display: "flex", flex: "none" }}><Icon name="store" size={30} /></span>
+          <button onClick={() => onOpenCustomer(c)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}><span style={{ display: "block", fontSize: 17, fontWeight: 800, color: NAVY, lineHeight: 1.15 }}>{c.name}</span><span style={{ display: "block", fontSize: 14, color: "#555f82" }}>{c.town}</span></button>
+          <span style={{ flex: "none", fontSize: 14, fontWeight: 800, color: "#b3261e", background: "#fde1d6", borderRadius: 10, padding: "6px 10px" }}>{dayAgo(c)}</span>
+          {c.phone ? <a href={`tel:${c.phone}`} aria-label={`Call ${c.name}`} style={{ ...roundBtn }}><Icon name="phone" size={22} /></a> : <span style={{ ...roundBtn, opacity: 0.35 }}><Icon name="phone" size={22} /></span>}
+          <button onClick={() => onOpenCustomer(c)} aria-label={`Open ${c.name}`} style={roundBtn}><Icon name="user" size={22} /></button>
+        </div>
       ))}
-      <button onClick={onSearch} style={{ marginTop: "auto", padding: "12px 16px", background: "transparent", border: 0, borderTop: "1px solid #fed7aa", color: NAVY, fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>See all accounts ›</button>
-    </div>,
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px", borderTop: "1px solid #f6dcc4", marginTop: "auto" }}>
+        <button onClick={onSearch} style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: "none", border: 0, padding: 0, color: NAVY, fontWeight: 800, fontSize: 16, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}><Icon name="people" size={26} />See All {neglectedList.length} Accounts ›</button>
+        <button onClick={onCalls} style={{ ...outBtn, background: "linear-gradient(#1a0ccf,#0A0094)", color: "#fff", border: 0, boxShadow: "0 3px 0 #04004a" }}><Icon name="phone" size={18} />Start Calling List</button>
+      </div>
+    </Shell>,
   ].filter(Boolean);
 
   return (
@@ -217,7 +265,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         Search customers, phones, parts
       </button>
 
-      <div ref={track} onScroll={onScroll} style={{ display: "flex", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, margin: "14px -16px 0", padding: "0 16px 2px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+      <div ref={track} onScroll={onScroll} style={{ display: "flex", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, margin: "10px -16px 0", padding: "6px 16px 8px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
         {slides}
       </div>
       {slides.length > 1 && <div style={{ display: "flex", justifyContent: "center", gap: 6, paddingTop: 10 }}>
@@ -226,9 +274,15 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
 
       <Section title={me ? `Hi ${me.name}, here's what needs you` : "Here's what needs you"}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-          {tiles.map(([t, v, s, go, c]) => (
-            <button key={t} onClick={go || undefined} style={{ ...card, padding: 14, textAlign: "left", border: 0, borderLeft: `5px solid ${YELLOW}`, fontFamily: "inherit", cursor: go ? "pointer" : "default" }}>
-              <div style={label}>{t}</div><div style={{ fontSize: 30, fontWeight: 800, color: c, lineHeight: 1.1, marginTop: 4 }}>{v}</div><div style={{ fontSize: 12, color: GRAY, marginTop: 4 }}>{s}</div>
+          {tiles.map(([t, v, s, go, c], k) => (
+            <button key={t} onClick={go || undefined} style={{ ...card, padding: "14px 12px 14px 14px", textAlign: "left", border: 0, position: "relative", overflow: "hidden", fontFamily: "inherit", cursor: go ? "pointer" : "default", display: "flex", gap: 10, alignItems: "flex-start" }}>
+              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, background: "linear-gradient(#ffd75e,#f5b800)" }} />
+              <span style={{ color: NAVY, display: "flex", marginTop: 2, marginLeft: 4, flex: "none" }}><Icon name={tileIcons[k]} size={30} /></span>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ ...label, display: "block", color: "#101640", lineHeight: 1.2 }}>{t}</span>
+                <span style={{ display: "block", fontSize: 34, fontWeight: 800, color: c, lineHeight: 1.1, marginTop: 4 }}>{v}</span>
+                <span style={{ display: "block", fontSize: 13, color: "#555f82", marginTop: 3 }}>{s}</span>
+              </span>
             </button>
           ))}
         </div>
@@ -250,27 +304,39 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
           {!current && <div style={{ ...card, background: GOLD_LIGHT }}>This month's goals have not been loaded yet. Showing the last report.</div>}
           <div style={{ display: "grid", gridTemplateColumns: current ? "repeat(2, minmax(0, 1fr))" : "1fr", gap: 12 }}>
             {current && <div style={{ ...card, borderTop: `5px solid ${YELLOW}` }}>
-              <div style={label}>Today's goal</div>
-              <div style={{ ...big, fontSize: 28 }}>{todayGoal == null ? "Closed" : money(todayGoal)}</div>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}><span style={{ color: NAVY, display: "flex", marginTop: 2 }}><Icon name="target" size={28} /></span><div style={{ ...label, color: "#101640" }}>Today's goal</div></div>
+              <div style={{ ...big, fontSize: 30 }}>{todayGoal == null ? "Closed" : money(todayGoal)}</div>
               <div style={sub}>{todayGoal == null ? "No goal today" : reported ? `Sold ${money(d.today.sales)} (${Math.round((d.today.sales / todayGoal) * 100)}% of goal)` : "Today's sales are not in yet"}</div>
             </div>}
             <div style={{ ...card, borderTop: `5px solid ${NAVY}` }}>
-              <div style={label}>{reported ? "Today's report" : "Last report"} · {new Date(report.report_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}</div>
-              <div style={{ ...big, fontSize: 28 }}>{money(d.today.sales)}</div>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}><span style={{ color: NAVY, display: "flex", marginTop: 2 }}><Icon name="calendar" size={28} /></span><div style={{ ...label, color: "#101640" }}>{reported ? "Today's report" : "Last report"} · {new Date(report.report_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}</div></div>
+              <div style={{ ...big, fontSize: 30 }}>{money(d.today.sales)}</div>
               <div style={sub}>GP {pct(d.today.gp)} · target {pct(d.month.gpGoal)}</div>
             </div>
           </div>
           {next && <div style={card}>
-            <div style={label}>Checkpoint · {fmtDate(next.date).replace(/, \d{4}$/, "")}</div>
-            <div style={{ ...big, fontSize: 28 }}>{d.mtd.sales >= next.total ? "Reached ✓" : `${money(next.total - d.mtd.sales)} to go`}</div>
-            <div style={sub}>{money(d.mtd.sales)} of {money(next.total)}</div>
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+              <span style={{ color: NAVY, display: "flex", marginTop: 2 }}><Icon name="flag" size={28} /></span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ ...label, color: "#101640" }}>Checkpoint · {fmtDate(next.date).replace(/, \d{4}$/, "")}</div>
+                <div style={{ ...big, fontSize: 32 }}>{d.mtd.sales >= next.total ? "Reached ✓" : `${money(next.total - d.mtd.sales)} to go`}</div>
+                <div style={{ ...sub, color: "#101640", fontWeight: 700 }}>{money(d.mtd.sales)} of {money(next.total)}</div>
+              </div>
+              <div style={{ flex: "none", textAlign: "center", background: "#e3e9fb", borderRadius: 14, padding: "8px 12px", color: NAVY }}><div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.1 }}>{pct((d.mtd.sales / next.total) * 100)}</div><div style={{ fontSize: 12, fontWeight: 700 }}>of goal</div></div>
+            </div>
             <Bar value={d.mtd.sales} goal={next.total} />
           </div>}
           <div style={card}>
-            <div style={label}>Month to date</div>
-            <div style={big}>{money(d.mtd.sales)}</div>
-            <div style={{ ...sub, color: ahead ? GREEN : RED, fontWeight: 800 }}>{ahead ? "Ahead of" : "Behind"} pace: {pct(pace)} of {money(d.mtd.plan)} plan</div>
-            <Bar value={d.mtd.sales} goal={d.month.goal} mark={d.mtd.plan} />
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+              <span style={{ color: NAVY, display: "flex", marginTop: 2 }}><Icon name="calendar" size={28} /></span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ ...label, color: "#101640" }}>Month to date</div>
+                <div style={{ ...big, fontSize: 36 }}>{money(d.mtd.sales)}</div>
+                <div style={{ ...sub, color: ahead ? GREEN : RED, fontWeight: 800, fontSize: 14 }}>{ahead ? "Ahead of" : "Behind"} pace: {pct(pace)} of {money(d.mtd.plan)} plan</div>
+              </div>
+              <div style={{ flex: "none", textAlign: "center", background: ahead ? "#e3f4ea" : "#e3e9fb", borderRadius: 14, padding: "8px 12px", color: ahead ? "#0b6b32" : NAVY }}><div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.1 }}>{pct(pace)}</div><div style={{ fontSize: 12, fontWeight: 700 }}>of plan</div></div>
+            </div>
+            <Bar value={d.mtd.sales} goal={d.month.goal} mark={d.mtd.plan} color={ahead ? "linear-gradient(#22b25b,#0b6b32)" : "linear-gradient(#e11d1d,#a80000)"} />
             <div style={sub}>Goal {money(d.month.goal)} · likely finish about {money(d.mtd.likelyFinish)} · need {money(d.neededPerWeekday)} per weekday</div>
             <div style={{ ...sub, color: d.mtd.gp >= d.month.gpGoal ? GREEN : RED, fontWeight: 800 }}>Month GP {pct(d.mtd.gp)} · target {pct(d.month.gpGoal)}</div>
           </div>
@@ -279,9 +345,16 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
 
       {d && <Section title="Scoreboard · who rang the sale" right="Team board ›" onRight={onTeam}>
         <div style={{ ...card, padding: "4px 14px" }}>
-          {d.team.map((p, i) => <div key={p.name} style={{ padding: "11px 0", borderBottom: i < d.team.length - 1 ? "1px solid #eef2f9" : 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 16, fontWeight: 800, color: NAVY }}><span>{p.name}</span><span>{money(p.mtd)}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, color: GRAY, marginTop: 3 }}><span>{reported ? "Today" : "Report day"} {money(p.today)} at {pct(p.todayGp)}</span><span>Month GP {pct(p.mtdGp)} · {p.share}%</span></div>
+          {d.team.map((p, i) => <div key={p.name} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: i < d.team.length - 1 ? "1px solid #e3e8f5" : 0 }}>
+            <span style={{ width: 40, height: 40, borderRadius: "50%", background: ["#1d4ed8", "#c62828", "#1f9d4c", "#e8940a"][i % 4], color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 18, flex: "none", boxShadow: "0 2px 0 rgba(0,0,0,.2)" }}>{p.name[0]}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>{p.name}</div>
+              <div style={{ fontSize: 13, color: "#555f82" }}>{reported ? "Today" : "Report day"} {money(p.today)} at {pct(p.todayGp)}</div>
+            </div>
+            <div style={{ textAlign: "right", flex: "none" }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>{money(p.mtd)}</div>
+              <div style={{ fontSize: 12, color: "#555f82" }}>Month GP {pct(p.mtdGp)} · {p.share}%</div>
+            </div>
           </div>)}
         </div>
       </Section>}
