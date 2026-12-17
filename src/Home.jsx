@@ -72,7 +72,7 @@ function useStops(today) {
   return stops;
 }
 
-export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, onTeam, onSearch, children }) {
+export default function Home({ overdue, neglected, neglectedList, onOpenCustomer, onRoute, onCalls, onTasks, onTeam, onSearch }) {
   const { members, me, pick } = useTeam();
   const weather = useWeather();
   const cars = useVehicles();
@@ -123,14 +123,23 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
     ["Challenge items left", challengeLeft == null ? "—" : challengeLeft, challengeLeft == null ? "no challenge running" : "sell-out items", challengeLeft == null ? null : () => chalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), NAVY],
   ];
 
-  return (
-    <div style={{ ...column, padding: "14px 16px 24px" }}>
-      <button onClick={onSearch} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", height: 48, padding: "0 14px", borderRadius: 14, border: 0, boxShadow: SHADOW, background: "#fff", color: GRAY, fontSize: 16, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-        Search customers, phones, parts
-      </button>
-
-      <div style={{ marginTop: 14, background: NAVY, color: "#fff", borderRadius: 16, padding: 16 }}>
+  // Swipeable status cards under the greeting: hello, cars, calls, quiet customers
+  const slideBox = { flex: "0 0 88%", scrollSnapAlign: "start", minWidth: 0 };
+  const slideCard = { ...slideBox, ...card, display: "flex", flexDirection: "column", padding: 0, overflow: "hidden" };
+  const slideHead = (t, right) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "14px 16px 6px" }}><span style={label}>{t}</span>{right}</div>;
+  const [slide, setSlide] = useState(0);
+  const track = useRef(null);
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    const w = el.firstChild ? el.firstChild.getBoundingClientRect().width + 12 : 1;
+    setSlide(Math.min(Math.round(el.scrollLeft / w), el.children.length - 1));
+  };
+  const dayAgo = (c) => {
+    const last = c.lastVisit && c.lastCall ? (c.lastVisit > c.lastCall ? c.lastVisit : c.lastCall) : (c.lastVisit || c.lastCall || "");
+    return last ? `${Math.floor((new Date() - new Date(last + "T12:00:00")) / 86400000)} days` : "Never logged";
+  };
+  const slides = [
+    <div key="hello" style={{ ...slideBox, background: NAVY, color: "#fff", borderRadius: 16, padding: 16, boxSizing: "border-box" }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", color: "#f6d860" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</div>
         <div style={{ fontSize: 24, fontWeight: 800, marginTop: 2 }}>{greet}{me ? `, ${me.name}` : ""}</div>
         {weather && <div style={{ marginTop: 10, background: "rgba(255,255,255,.14)", borderRadius: 10, padding: "9px 12px" }}>
@@ -146,7 +155,71 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
             </button>;
           })}
         </div>}
+      </div>,
+    cars.length > 0 && <div key="cars" style={slideCard}>
+      {slideHead("Delivery cars")}
+      {cars.map((c, i) => {
+        const drop = drops.find((x) => x.imei === c.imei && new Date(x.arrived_at).toDateString() === new Date().toDateString());
+        const fuel = c.stats?.fuelLevel;
+        const engine = c.stats?.mil?.milOn ? "Check engine light is on" : c.stats?.mil ? "Engine OK" : null;
+        const extra = [fuel != null ? `${Math.round(fuel)}% fuel` : null, engine].filter(Boolean).join(" · ");
+        return <button key={c.imei} onClick={() => setCarOpen(c)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 16px", background: "#fff", border: 0, borderTop: i ? "1px solid #eef2f9" : 0, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+          <span style={{ width: 36, height: 36, borderRadius: 10, background: "#0F7B3E", color: "#fff", fontWeight: 800, fontSize: 17, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{String(c.nickname || "?").charAt(0)}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: NAVY }}>{c.nickname}</span>
+            <span style={{ display: "block", fontSize: 13, color: GRAY }}>{isMoving(c) ? `Moving · ${Math.round(c.last_speed)} mph` : atStore(c) ? "At NAPA" : "Parked"} · {seenText(c.last_seen)}</span>
+            {drop && <span style={{ display: "block", fontSize: 13, color: "#0F7B3E", fontWeight: 700, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
+            {extra && <span style={{ display: "block", fontSize: 12, color: c.stats?.mil?.milOn || (fuel != null && fuel < 25) ? RED : GRAY, marginTop: 3 }}>{extra}</span>}
+          </span>
+          <span style={{ fontSize: 13, fontWeight: 800, color: NAVY }}>Trips ›</span>
+        </button>;
+      })}
+    </div>,
+    calls.length > 0 && (() => {
+      const day = new Date(calls[0].called_at).toDateString();
+      const todays = calls.filter((c) => new Date(c.called_at).toDateString() === day);
+      const ins = todays.filter((c) => c.direction === "in");
+      const known = ins.filter((c) => c.customers?.name);
+      const unknown = ins.length - known.length;
+      const top = {};
+      known.forEach((c) => { top[c.customers.name] = (top[c.customers.name] || 0) + 1; });
+      const topList = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      return <button key="calls" onClick={() => setShowLog(true)} style={{ ...slideCard, border: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer", padding: 0 }}>
+        {slideHead(`Phone calls · ${callDay(calls[0].called_at)}`)}
+        <div style={{ padding: "6px 16px 16px" }}>
+          <div style={{ display: "flex", textAlign: "center" }}>
+            {[[ins.length, "in"], [todays.length - ins.length, "out"], [known.length, "customers"], [unknown, "not in CRM"]].map(([n, t]) => <div key={t} style={{ flex: 1 }}><div style={{ fontSize: 26, fontWeight: 800, color: t === "not in CRM" && n ? RED : NAVY }}>{n}</div><div style={{ fontSize: 12, color: GRAY }}>{t}</div></div>)}
+          </div>
+          {topList.length > 0 && <div style={sub}>Most calls: {topList.map(([k, n]) => n > 1 ? `${k} (${n})` : k).join(" · ")}</div>}
+          <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginTop: 10 }}>{unknown > 0 ? `Add the ${unknown} unknown caller${unknown === 1 ? "" : "s"} ›` : "See every call ›"}</div>
+        </div>
+      </button>;
+    })(),
+    neglectedList.length > 0 && <div key="quiet" style={{ ...slideCard, background: "#fff7ed", border: "1.5px solid #f97316" }}>
+      <div style={{ background: "#ea580c", color: "#fff", fontSize: 15, fontWeight: 800, padding: "12px 16px" }}>{neglectedList.length} customer{neglectedList.length === 1 ? "" : "s"} not contacted in 60+ days</div>
+      {neglectedList.slice(0, 3).map((c, i) => (
+        <button key={c.id} onClick={() => onOpenCustomer(c)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "11px 16px", background: "transparent", border: 0, borderTop: i ? "1px solid #fed7aa" : 0, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+          <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 15, fontWeight: 800, color: NAVY }}>{c.name}</span><span style={{ display: "block", fontSize: 12, color: GRAY }}>{c.town}</span></span>
+          <span style={{ fontSize: 12, fontWeight: 800, color: "#c2410c" }}>{dayAgo(c)}</span>
+        </button>
+      ))}
+      <button onClick={onSearch} style={{ marginTop: "auto", padding: "12px 16px", background: "transparent", border: 0, borderTop: "1px solid #fed7aa", color: NAVY, fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>See all accounts ›</button>
+    </div>,
+  ].filter(Boolean);
+
+  return (
+    <div style={{ ...column, padding: "14px 16px 24px" }}>
+      <button onClick={onSearch} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", height: 48, padding: "0 14px", borderRadius: 14, border: 0, boxShadow: SHADOW, background: "#fff", color: GRAY, fontSize: 16, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+        Search customers, phones, parts
+      </button>
+
+      <div ref={track} onScroll={onScroll} style={{ display: "flex", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, margin: "14px -16px 0", padding: "0 16px 2px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+        {slides}
       </div>
+      {slides.length > 1 && <div style={{ display: "flex", justifyContent: "center", gap: 6, paddingTop: 10 }}>
+        {slides.map((x, i) => <span key={x.key} style={{ width: i === slide ? 18 : 7, height: 7, borderRadius: 4, background: i === slide ? NAVY : "#c8d3e8", transition: "width .15s" }} />)}
+      </div>}
 
       <Section title={me ? `Hi ${me.name}, here's what needs you` : "Here's what needs you"}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
@@ -214,48 +287,6 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
         <Challenge challenge={d.challenge} reportDate={report.report_date} sales={challengeSales} />
       </Section></div>}
 
-      {cars.length > 0 && <Section title="Delivery cars">
-        <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-          {cars.map((c, i) => {
-            const drop = drops.find((x) => x.imei === c.imei && new Date(x.arrived_at).toDateString() === new Date().toDateString());
-            const fuel = c.stats?.fuelLevel;
-            const engine = c.stats?.mil?.milOn ? "Check engine light is on" : c.stats?.mil ? "Engine OK" : null;
-            const extra = [fuel != null ? `${Math.round(fuel)}% fuel` : null, engine].filter(Boolean).join(" · ");
-            return <button key={c.imei} onClick={() => setCarOpen(c)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 14px", background: "#fff", border: 0, borderTop: i ? "1px solid #eef2f9" : 0, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-              <span style={{ width: 36, height: 36, borderRadius: 10, background: "#0F7B3E", color: "#fff", fontWeight: 800, fontSize: 17, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{String(c.nickname || "?").charAt(0)}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: NAVY }}>{c.nickname}</span>
-                <span style={{ display: "block", fontSize: 13, color: GRAY }}>{isMoving(c) ? `Moving · ${Math.round(c.last_speed)} mph` : atStore(c) ? "At NAPA" : "Parked"} · {seenText(c.last_seen)}</span>
-                {drop && <span style={{ display: "block", fontSize: 13, color: "#0F7B3E", fontWeight: 700, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
-                {extra && <span style={{ display: "block", fontSize: 12, color: c.stats?.mil?.milOn || (fuel != null && fuel < 25) ? RED : GRAY, marginTop: 3 }}>{extra}</span>}
-              </span>
-              <span style={{ fontSize: 13, fontWeight: 800, color: NAVY }}>Trips ›</span>
-            </button>;
-          })}
-        </div>
-      </Section>}
-
-      {calls.length > 0 && (() => {
-        const day = new Date(calls[0].called_at).toDateString();
-        const todays = calls.filter((c) => new Date(c.called_at).toDateString() === day);
-        const ins = todays.filter((c) => c.direction === "in");
-        const known = ins.filter((c) => c.customers?.name);
-        const unknown = ins.length - known.length;
-        const top = {};
-        known.forEach((c) => { top[c.customers.name] = (top[c.customers.name] || 0) + 1; });
-        const topList = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3);
-        return <Section title={`Phone calls · ${callDay(calls[0].called_at)}`}>
-          <button onClick={() => setShowLog(true)} style={{ ...card, width: "100%", textAlign: "left", border: 0, fontFamily: "inherit", cursor: "pointer", display: "block" }}>
-            <div style={{ display: "flex", textAlign: "center" }}>
-              {[[ins.length, "in"], [todays.length - ins.length, "out"], [known.length, "customers"], [unknown, "not in CRM"]].map(([n, t]) => <div key={t} style={{ flex: 1 }}><div style={{ fontSize: 26, fontWeight: 800, color: t === "not in CRM" && n ? RED : NAVY }}>{n}</div><div style={{ fontSize: 12, color: GRAY }}>{t}</div></div>)}
-            </div>
-            {topList.length > 0 && <div style={sub}>Most calls: {topList.map(([k, n]) => n > 1 ? `${k} (${n})` : k).join(" · ")}</div>}
-            <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginTop: 10 }}>See every call ›</div>
-          </button>
-        </Section>;
-      })()}
-
-      {children && <div style={{ marginTop: 22 }}>{children}</div>}
 
       {showLog && <CallLog onClose={() => setShowLog(false)} />}
       {carOpen && <VehicleScreen car={carOpen} onClose={() => setCarOpen(null)} />}

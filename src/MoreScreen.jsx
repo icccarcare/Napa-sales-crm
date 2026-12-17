@@ -45,7 +45,7 @@ export function CarsScreen({ onBack }) {
 }
 
 // "More": everything that isn't in the bottom bar, one tap away
-export default function MoreScreen({ overdue, go, onSignOut }) {
+export default function MoreScreen({ overdue, go, onSignOut, onBack }) {
   const { me } = useTeam();
   const items = [
     ["Delivery cars", "Live map, trips, fuel and engine", () => go("cars")],
@@ -61,7 +61,7 @@ export default function MoreScreen({ overdue, go, onSignOut }) {
   ];
   return (
     <div>
-      <Top title="More" right={me && <span style={{ fontSize: 13, fontWeight: 800 }}>Hi {me.name}</span>} />
+      <Top title="More" onBack={onBack} right={me && <span style={{ fontSize: 13, fontWeight: 800 }}>Hi {me.name}</span>} />
       <div style={{ ...column, padding: 12, paddingBottom: 20 }}>
         <div style={{ background: "#fff", borderRadius: 14, border: "1.5px solid #dde5f4", overflow: "hidden" }}>
           {items.map(([t, s, f, badge], i) => (
