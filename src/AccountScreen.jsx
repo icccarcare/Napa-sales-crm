@@ -78,13 +78,13 @@ export default function AccountScreen({ c, status, spend, priBadge, mapLink, bus
                 const col = i.currentStock === 0 || pct < 30 ? "#b3261e" : "#d99a00";
                 return (
                   <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderTop: "1px solid #e8ecf6" }}>
-                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{i.description}</div><div style={{ height: 6, borderRadius: 3, background: "#dfe5f5", marginTop: 5 }}><div style={{ width: `${pct}%`, height: "100%", borderRadius: 3, background: col }} /></div></div>
+                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{i.description}{i.partNum ? ` · ${i.partNum}` : ""}</div><div style={{ height: 6, borderRadius: 3, background: "#dfe5f5", marginTop: 5 }}><div style={{ width: `${pct}%`, height: "100%", borderRadius: 3, background: col }} /></div></div>
                     <div style={{ textAlign: "right", flex: "none", width: 92, fontSize: 13, fontWeight: 800, color: col }}>{i.currentStock} of {i.parLevel} stock</div>
                   </div>
                 );
               })}
             </div>
-            <button onClick={onOpenShelf} style={{ background: "none", border: 0, padding: 0, marginTop: 8, fontSize: 13, fontWeight: 800, color: NAVY, fontFamily: "inherit", cursor: "pointer" }}>See all {items.length} items on the shelf ›</button>
+            <button onClick={onOpenShelf} style={{ width: "100%", minHeight: 48, marginTop: 10, borderRadius: 12, border: 0, background: YELLOW, color: "#1a1a1a", fontSize: 15, fontWeight: 800, fontFamily: "inherit", cursor: "pointer", boxShadow: "0 3px 0 #c9a200", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>See all {items.length} items on the shelf <Icon name="chevron" size={18} /></button>
           </Card>
         )}
 
