@@ -12,6 +12,7 @@ import AccountsHeader from "./AccountsHeader";
 import MoreScreen, { CarsScreen, Top } from "./MoreScreen";
 import SalesScreen from "./Sales";
 import Notifications, { Bell } from "./Notifications";
+import AccountsPhone, { useWide, daysSinceContact } from "./AccountsPhone";
 import CallLog from "./CallLog";
 import useTeam from "./team";
 import CustomerCard from "./CustomerCard";
@@ -1287,6 +1288,10 @@ function CRM({onSignOut}){
   const [showCallLog,setShowCallLog] = useState(false);
   const [focusSearch,setFocusSearch] = useState(false);
   const cameFrom=useRef("home"); // where you were before opening More
+  const wide=useWide();
+  const {me}=useTeam();
+  const [spendF,setSpendF] = useState(null);
+  const [peek,setPeek] = useState(null);
   const [showPromos,setShowPromos] = useState(false);
   const [showBrief,setShowBrief]   = useState(null);
   const [showQuickLog,setShowQuickLog] = useState(null);
@@ -1300,7 +1305,7 @@ function CRM({onSignOut}){
 
   // A visit saved some customer fields to the database; mirror them on screen
   const syncC=useCallback(u=>setCustomers(cs=>cs.map(c=>c.id===u.id?u:c)),[]);
-  const closeAll=()=>{setSelected(null);setShowBrief(null);setShowInv(false);setShowDash(false);setShowCalls(false);};
+  const closeAll=()=>{setPeek(null);setSelected(null);setShowBrief(null);setShowInv(false);setShowDash(false);setShowCalls(false);};
   const showVisit=(visit,customer)=>{closeAll();setVisitView({visit,id:customer.id});};
   const startVisit=async customer=>{
     if(starting)return;
@@ -1313,12 +1318,12 @@ function CRM({onSignOut}){
   // Logo = Home page; the Accounts list starts fresh next time
   const goHome=()=>{
     closeAll();setShowAdd(false);setShowPrint(false);setShowPromos(false);setShowQuickLog(null);setVisitView(null);
-    setTab("home");setActiveTab("all");setSearch("");setTownF("All Towns");setPriF("All");setStsF("");setRepF("");setSortBy("spend");
+    setTab("home");setActiveTab("all");setSpendF(null);setSearch("");setTownF("All Towns");setPriF("All");setStsF("");setRepF("");setSortBy("spend");
     window.scrollTo({top:0});
   };
   const home={goHome};
   const visitDays=useVisitDays();
-  const overlay=!!(selected||showAdd||showInv||showPrint||showDash||showCalls||showCallLog||showPromos||showBrief||showQuickLog);
+  const overlay=!!(peek||selected||showAdd||showInv||showPrint||showDash||showCalls||showCallLog||showPromos||showBrief||showQuickLog);
   usePhoneBack(overlay||!!visitView||tab!=="home",[tab,overlay,visitView?.visit.id].join("|"),()=>{
     if(overlay){closeAll();setShowAdd(false);setShowPrint(false);setShowPromos(false);setShowQuickLog(null);}
     else if(visitView)setVisitView(null);
@@ -1327,8 +1332,22 @@ function CRM({onSignOut}){
     return true;
   });
 
+  // Accounts that need attention: quiet 60+ days, overdue follow-up, or a stocking account that needs a reorder
+  const needsIds=useMemo(()=>{
+    const s=new Set(neglectedList(customers).map(c=>c.id));
+    customers.forEach(c=>{
+      if(c.nextFollowUp&&c.nextFollowUp<today())s.add(c.id);
+      if(c.isStocking&&(c.inventory||[]).some(i=>i.currentStock<i.parLevel))s.add(c.id);
+    });
+    return s;
+  },[customers]);
+  const phoneFilters={town:townF,pri:priF,sts:stsF,rep:repF,spend:spendF,sort:sortBy};
+  const setPhoneFilter=(k,v)=>({town:setTownF,pri:setPriF,sts:setStsF,rep:setRepF,spend:setSpendF,sort:setSortBy})[k](v);
+  const resetFilters=()=>{setTownF("All Towns");setPriF("All");setStsF("");setRepF("");setSpendF(null);setSortBy("spend");};
+
   const filtered=useMemo(()=>{
-    let list=activeTab==="stocking"?customers.filter(c=>c.isStocking):customers;
+    let list=activeTab==="stocking"?customers.filter(c=>c.isStocking):activeTab==="needs"?customers.filter(c=>needsIds.has(c.id)):activeTab==="mine"?customers.filter(c=>me&&c.repName===me.name):customers;
+    if(spendF!==null)list=list.filter(c=>getSpendTier(c.monthlySpend).value===spendF);
     if(search){const q=search.toLowerCase();list=list.filter(c=>(c.name||"").toLowerCase().includes(q)||(c.type||"").toLowerCase().includes(q)||(c.town||"").toLowerCase().includes(q)||(c.notes||"").toLowerCase().includes(q)||(c.contact||"").toLowerCase().includes(q)||String(c.acctNum||"").toLowerCase().includes(q));}
     if(townF!=="All Towns")list=list.filter(c=>c.town===townF);
     if(priF!=="All")list=list.filter(c=>c.priority===priF);
@@ -1349,7 +1368,7 @@ function CRM({onSignOut}){
     else if(sortBy==="distance")list=[...list].sort((a,b)=>distFromStore(a)-distFromStore(b));
     else if(sortBy==="name")list=[...list].sort((a,b)=>a.name.localeCompare(b.name));
     return list;
-  },[customers,search,townF,priF,stsF,repF,sortBy,activeTab]);
+  },[customers,search,townF,priF,stsF,repF,sortBy,activeTab,spendF,needsIds,me]);
 
   const stats=useMemo(()=>({
     total:customers.length,
@@ -1385,7 +1404,15 @@ function CRM({onSignOut}){
 
       {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} neglectedList={hideNeglected?[]:neglectedList(customers)} onOpenCustomer={c=>setSelected(c)} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)} onSearch={()=>{setFocusSearch(true);setTab("accounts");window.scrollTo(0,0);}}/>}
 
-      {tab==="accounts"&&<>
+      {tab==="accounts"&&!wide&&<AccountsPhone list={filtered} chip={activeTab} setChip={setActiveTab}
+        counts={{all:customers.length,needs:needsIds.size,mine:me?customers.filter(c=>c.repName===me.name).length:0,stocking:stats.stocking}} showMine={!!me&&customers.some(c=>c.repName===me.name)}
+        search={search} setSearch={setSearch} focusSearch={focusSearch} setFocusSearch={setFocusSearch}
+        filters={phoneFilters} setF={setPhoneFilter} onReset={resetFilters}
+        options={{towns:townsOf(customers),priorities:PRIORITIES,statuses:STATUSES.filter(Boolean),reps:REPS.filter(Boolean),tiers:SPEND_TIERS,sorts:[["spend","Spend $"],["priority","Priority"],["rating","Rating"],["followup","Follow-up date"],["distance","Distance"],["name","Name A–Z"]]}}
+        needs={needsIds} tierOf={v=>getSpendTier(v)} navUrl={c=>{const a=c.fullAddress||c.address;return a?mapsUrl(a):null;}}
+        onPeek={setPeek} onOpen={setSelected}/>}
+
+      {tab==="accounts"&&wide&&<>
 
       {/* ── TABS ── */}
       <div style={{background:"#fff",borderBottom:"1px solid #e2e8f0",padding:"0 24px"}}>
@@ -1492,6 +1519,16 @@ function CRM({onSignOut}){
       <BottomNav tab={tab} setTab={navTo}/>
 
       {/* ── MODALS ── */}
+      {peek&&<div onClick={()=>setPeek(null)} style={{position:"fixed",inset:0,zIndex:190,background:"rgba(16,22,64,.45)",display:"flex",alignItems:"flex-end"}}>
+        <div role="dialog" aria-label={peek.name} onClick={e=>e.stopPropagation()} style={{width:"100%",maxHeight:"88%",overflowY:"auto",background:"#f3f6fb",borderRadius:"20px 20px 0 0",padding:"10px 16px calc(env(safe-area-inset-bottom) + 16px)",boxShadow:"0 -8px 30px rgba(0,0,0,.25)"}}>
+          <div style={{width:44,height:5,borderRadius:3,background:"#c8d3e8",margin:"0 auto 12px"}}/>
+          <CustomerCard c={peek} days={visitDays[peek.id]||[]} status={peek.status?<StsBadge s={peek.status}/>:null} spend={<SpendBadge spend={peek.monthlySpend}/>}
+            followUp={peek.nextFollowUp?{overdue:daysUntil(peek.nextFollowUp)<0,text:`${daysUntil(peek.nextFollowUp)<0?"Overdue":"Follow-up"}: ${formatDate(peek.nextFollowUp)}`}:null}
+            reorder={peek.isStocking&&(peek.inventory||[]).some(i=>i.currentStock<i.parLevel)} mapLink={mapsUrl(peek.fullAddress||peek.address)} distance={!isNoPin(peek)?`${distFromStore(peek).toFixed(1)} mi`:null}
+            busy={starting} onOpen={()=>{setSelected(peek);setPeek(null);}} onBrief={()=>{setShowBrief(peek);setPeek(null);}} onLog={()=>{setShowQuickLog(peek);setPeek(null);}} onVisit={()=>{const c=peek;setPeek(null);startVisit(c);}}/>
+          <button onClick={()=>{setSelected(peek);setPeek(null);}} style={{width:"100%",minHeight:48,marginTop:12,borderRadius:12,border:"2px solid #0A0094",background:"#fff",color:"#0A0094",fontWeight:800,fontSize:15,fontFamily:"inherit",cursor:"pointer"}}>Open full details and edit</button>
+        </div>
+      </div>}
       {selected   &&<DetailModal customer={selected} onClose={()=>setSelected(null)} onSave={c=>{updC(c);setSelected(null);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);}}/>}
       {showAdd    &&<AddModal    onClose={()=>setShowAdd(false)}  onAdd={addC}/>}
       {showInv    &&<InvDash     customers={customers} onUpdate={updC} onClose={()=>setShowInv(false)} onPrint={()=>{setShowInv(false);setShowPrint(true);}} onStartVisit={startVisit}/>}
