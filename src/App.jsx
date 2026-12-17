@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { supabase } from "./supabase";
 import Login from "./Login";
 import { loadCustomers, saveCustomer, insertCustomer, removeCustomer } from "./db";
@@ -1285,6 +1285,7 @@ function CRM({onSignOut}){
   const [showCalls,setShowCalls]   = useState(false);
   const [showCallLog,setShowCallLog] = useState(false);
   const [focusSearch,setFocusSearch] = useState(false);
+  const cameFrom=useRef("home"); // where you were before opening More
   const [showPromos,setShowPromos] = useState(false);
   const [showBrief,setShowBrief]   = useState(null);
   const [showQuickLog,setShowQuickLog] = useState(null);
@@ -1364,6 +1365,14 @@ function CRM({onSignOut}){
   if(visitCustomer)return<HomeContext.Provider value={home}><Visit onHome={goHome} key={visitView.visit.id} visit={visitView.visit} customer={visitCustomer} onCustomerChange={syncC} onBack={()=>{setVisitView(null);window.scrollTo(0,0);}}/></HomeContext.Provider>;
 
   const menu=null;
+  // Tapping More a second time closes it and goes back to where you were
+  const navTo=k=>{
+    if(k==="more"){
+      if(tab==="more"){setTab(cameFrom.current||"home");return;}
+      cameFrom.current=["sales","cars","team","log"].includes(tab)?"home":tab;
+    }
+    setTab(k);
+  };
   const goMore=k=>{window.scrollTo(0,0);({cars:()=>setTab("cars"),calls:()=>setShowCallLog(true),callList:()=>setShowCalls(true),log:()=>setTab("log"),sales:()=>setTab("sales"),team:()=>setTab("team"),dashboard:()=>setShowDash(true),inventory:()=>setShowInv(true),promos:()=>setShowPromos(true),add:()=>setShowAdd(true)})[k]();};
 
   return(
@@ -1477,7 +1486,7 @@ function CRM({onSignOut}){
       {tab==="cars"&&<CarsScreen onBack={()=>setTab("more")}/>}
       {tab==="sales"&&<><Top title="Sales and goals" onBack={()=>setTab("more")}/><SalesScreen onTeam={()=>setTab("team")}/></>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
-      <BottomNav tab={tab} setTab={setTab}/>
+      <BottomNav tab={tab} setTab={navTo}/>
 
       {/* ── MODALS ── */}
       {selected   &&<DetailModal customer={selected} onClose={()=>setSelected(null)} onSave={c=>{updC(c);setSelected(null);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);}}/>}

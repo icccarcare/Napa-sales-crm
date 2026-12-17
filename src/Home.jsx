@@ -146,14 +146,16 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
           <div style={{ fontSize: 14, fontWeight: 800 }}>{weather.temp}° and {String(weather.words).toLowerCase()} in Pilot Point</div>
           {weather.tip && <div style={{ fontSize: 13, marginTop: 2, opacity: .9 }}>{weather.tip}</div>}
         </div>}
-        {members.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, opacity: .75, marginRight: 2 }}>{me ? "Using it:" : "Who's using it?"}</span>
+        {members.length > 0 && <div style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", opacity: .75, marginBottom: 8 }}>Who's using it?</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {members.map((m) => {
             const on = me?.id === m.id;
             return <button key={m.id} onClick={() => pick(on ? null : m)} aria-pressed={on} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "3px 12px 3px 3px", borderRadius: 999, border: 0, background: on ? "#fff" : "rgba(255,255,255,.14)", color: on ? NAVY : "#fff", fontWeight: 800, fontSize: 13, fontFamily: "inherit", cursor: "pointer" }}>
               <span style={{ width: 28, height: 28, borderRadius: "50%", background: m.color, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>{m.name[0]}</span>{m.name}
             </button>;
           })}
+          </div>
         </div>}
       </div>,
     cars.length > 0 && <div key="cars" style={slideCard}>
