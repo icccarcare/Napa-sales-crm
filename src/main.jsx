@@ -19,6 +19,8 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+try { history.scrollRestoration = 'manual' } catch {}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <ErrorBoundary><App /></ErrorBoundary>
 )

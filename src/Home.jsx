@@ -73,6 +73,7 @@ function useStops(today) {
 }
 
 export default function Home({ overdue, neglected, neglectedList, onOpenCustomer, onRoute, onCalls, onTasks, onTeam, onSearch }) {
+  useEffect(() => { window.scrollTo(0, 0); }, []); // always start at the top
   const { members, me, pick } = useTeam();
   const weather = useWeather();
   const cars = useVehicles();

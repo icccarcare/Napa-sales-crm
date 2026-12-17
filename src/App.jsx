@@ -11,6 +11,7 @@ import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
 import AccountsHeader from "./AccountsHeader";
 import MoreScreen, { CarsScreen, Top } from "./MoreScreen";
 import SalesScreen from "./Sales";
+import Notifications, { Bell } from "./Notifications";
 import CallLog from "./CallLog";
 import useTeam from "./team";
 import CustomerCard from "./CustomerCard";
@@ -1364,7 +1365,8 @@ function CRM({onSignOut}){
   const visitCustomer=visitView&&customers.find(c=>c.id===visitView.id);
   if(visitCustomer)return<HomeContext.Provider value={home}><Visit onHome={goHome} key={visitView.visit.id} visit={visitView.visit} customer={visitCustomer} onCustomerChange={syncC} onBack={()=>{setVisitView(null);window.scrollTo(0,0);}}/></HomeContext.Provider>;
 
-  const menu=null;
+  const openNotifs=()=>{if(tab==="notifications"){setTab(cameFrom.current||"home");return;}cameFrom.current=tab;setTab("notifications");window.scrollTo(0,0);};
+  const menu=<Bell overdue={stats.overdue} neglected={neglectedList(customers).length} onOpen={openNotifs}/>;
   // Tapping More a second time closes it and goes back to where you were
   const navTo=k=>{
     if(k==="more"){
@@ -1483,6 +1485,7 @@ function CRM({onSignOut}){
       {tab==="tasks"&&<Tasks customers={customers}/>}
       {tab==="team"&&<><Top title="Team board" onBack={()=>setTab("more")}/><TeamBoard/></>}
       {tab==="more"&&<MoreScreen overdue={stats.overdue} go={goMore} onSignOut={onSignOut} onBack={goHome}/>}
+      {tab==="notifications"&&<Notifications overdue={stats.overdue} neglected={neglectedList(customers).length} onBack={()=>setTab(cameFrom.current||"home")} go={k=>{if(k==="accounts"||k==="tasks"){setTab(k);window.scrollTo(0,0);}else goMore(k);}}/>}
       {tab==="cars"&&<CarsScreen onBack={()=>setTab("more")}/>}
       {tab==="sales"&&<><Top title="Sales and goals" onBack={()=>setTab("more")}/><SalesScreen onTeam={()=>setTab("team")}/></>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
