@@ -133,11 +133,6 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
   const slideBox = { flex: "0 0 91%", scrollSnapAlign: "start", minWidth: 0 };
   const [slide, setSlide] = useState(0);
   const track = useRef(null);
-  const [trackH, setTrackH] = useState(null);
-  useEffect(() => {
-    const el = track.current?.children[slide];
-    if (el && Math.abs((trackH || 0) - (el.offsetHeight + 16)) > 1) setTrackH(el.offsetHeight + 16);
-  });
   const onScroll = (e) => {
     const el = e.currentTarget;
     const w = el.firstChild ? el.firstChild.getBoundingClientRect().width + 12 : 1;
@@ -152,8 +147,8 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
     const orange = tone === "orange";
     const Tag = onClick ? "button" : "div";
     return (
-      <Tag onClick={onClick} style={{ ...slideBox, display: "flex", flexDirection: "column", padding: "0 5px 5px", border: 0, borderRadius: 22, boxSizing: "border-box", textAlign: "left", fontFamily: "inherit", cursor: onClick ? "pointer" : "default", background: orange ? "linear-gradient(180deg,#e8540a,#c23f00)" : "linear-gradient(180deg,#0e1fb8,#0A0094 60%,#060066)", boxShadow: "0 0 0 3px #fff, 0 6px 16px rgba(10,0,148,.25)" }}>
-        <div style={{ position: "relative", minHeight: 92, display: "flex", alignItems: "center", gap: 12, padding: "0 12px", color: "#fff", overflow: "hidden", background: orange ? "#d94a06" : "#0a0a8c" }}>
+      <Tag onClick={onClick} style={{ ...slideBox, display: "flex", flexDirection: "column", padding: "0 5px 5px", border: 0, borderRadius: 22, overflow: "hidden", boxSizing: "border-box", textAlign: "left", fontFamily: "inherit", cursor: onClick ? "pointer" : "default", background: orange ? "linear-gradient(180deg,#e8540a,#c23f00)" : "linear-gradient(180deg,#0e1fb8,#0A0094 60%,#060066)", boxShadow: "0 0 0 3px #fff, 0 6px 16px rgba(10,0,148,.25)" }}>
+        <div style={{ position: "relative", minHeight: 92, margin: "0 -5px", display: "flex", alignItems: "center", gap: 12, padding: "0 17px", color: "#fff", overflow: "hidden", background: orange ? "#d94a06" : "#0a0a8c" }}>
           {art && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: artW, WebkitMaskImage: "linear-gradient(to left,#000 62%,transparent)", maskImage: "linear-gradient(to left,#000 62%,transparent)" }}>{art}</span>}
           <span style={{ display: "flex", flex: "none" }}><Icon name={icon} size={38} /></span>
           <span style={{ width: 3, alignSelf: "stretch", margin: "26px 0", borderRadius: 2, background: YELLOW, flex: "none" }} />
@@ -168,7 +163,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
   };
   const outBtn = { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 14px", borderRadius: 12, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" };
   const slides = [
-    <div key="hello" style={{ ...slideBox, position: "relative", overflow: "hidden", borderRadius: 22, color: "#fff", boxSizing: "border-box", padding: 16, boxShadow: "0 0 0 3px #fff, 0 6px 16px rgba(10,0,148,.3)" }}>
+    <div key="hello" style={{ ...slideBox, position: "relative", overflow: "hidden", borderRadius: 22, color: "#fff", boxSizing: "border-box", padding: 16, display: "flex", flexDirection: "column", justifyContent: "center", boxShadow: "0 0 0 3px #fff, 0 6px 16px rgba(10,0,148,.3)" }}>
       <SunsetArt />
       <div style={{ position: "relative" }}>
         <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", textShadow: "0 1px 3px rgba(0,0,0,.5)" }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</div>
@@ -272,7 +267,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         Search customers, phones, parts
       </button>
 
-      <div ref={track} onScroll={onScroll} style={{ display: "flex", alignItems: "flex-start", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, margin: "10px -16px 0", padding: "6px 16px 8px", boxSizing: "border-box", height: trackH || undefined, overflowY: "hidden", transition: "height .2s", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+      <div ref={track} onScroll={onScroll} style={{ display: "flex", alignItems: "stretch", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, margin: "10px -16px 0", padding: "6px 16px 8px", boxSizing: "border-box", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
         {slides}
       </div>
       {slides.length > 1 && <div style={{ display: "flex", justifyContent: "center", gap: 6, paddingTop: 10 }}>
