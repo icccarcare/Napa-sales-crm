@@ -206,11 +206,11 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
           <span style={{ width: 42, height: 42, borderRadius: 12, background: "linear-gradient(#1aa14f,#0b6b32)", color: "#fff", fontWeight: 800, fontSize: 24, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", boxShadow: "0 2px 0 #08521f" }}>{String(c.nickname || "?").charAt(0)}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontSize: 21, fontWeight: 800, color: NAVY, lineHeight: 1.1 }}>{c.nickname}</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#555f82", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Icon name={isMoving(c) ? "route" : "pin"} size={15} />{where} · {seenText(c.last_seen)}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#555f82", marginTop: 3, lineHeight: 1.25 }}><Icon name={isMoving(c) ? "route" : "pin"} size={15} />{where} · {seenText(c.last_seen)}</span>
             {drop && <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 800, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
-            {(fuel != null || hasMil) && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, marginTop: 5, whiteSpace: "nowrap", overflow: "hidden" }}>
+            {(fuel != null || hasMil) && <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginTop: 5, flexWrap: "wrap", rowGap: 3 }}>
               {fuel != null && <span style={{ display: "flex", alignItems: "center", gap: 5, color: low ? RED : "#555f82", fontWeight: 700 }}><Icon name="fuel" size={17} />{Math.round(fuel)}% fuel</span>}
-              {hasMil && <span style={{ display: "flex", alignItems: "center", gap: 5, color: engineOn ? RED : "#0b6b32", fontWeight: 800 }}><Icon name="engine" size={17} />{engineOn ? "Check engine" : "Engine OK"}{!engineOn && <Icon name="check" size={16} />}</span>}
+              {hasMil && <span style={{ display: "flex", alignItems: "center", gap: 5, color: engineOn ? RED : "#0b6b32", fontWeight: 800 }}><Icon name="engine" size={16} />{engineOn ? "Check engine" : "Engine OK"}{!engineOn && <Icon name="check" size={16} />}</span>}
             </span>}
           </span>
           <button onClick={() => setCarOpen(c)} style={{ ...outBtn, flex: "none", minHeight: 42, padding: "0 10px", fontSize: 14 }}>Trips ›</button>
