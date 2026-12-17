@@ -281,7 +281,7 @@ export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStar
           </div>)}
         </>}
 
-        {isToday && !reorder && remaining.length > 0 && <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 64px)", zIndex: 15, padding: "14px 12px 8px", marginTop: 6, background: "linear-gradient(rgba(243,246,251,0),#f3f6fb 30%)" }}>
+        {!reorder && remaining.length > 0 && <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 64px)", zIndex: 15, padding: "14px 12px 8px", marginTop: 6, background: "linear-gradient(rgba(243,246,251,0),#f3f6fb 30%)" }}>
           <div style={{ display: "flex", gap: 8 }}>
             <a href={routeLink(remaining, mapApp)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, minHeight: 60, borderRadius: 16, background: GOLD_BTN, color: NAVY, boxShadow: "0 3px 0 #c9a200, 0 6px 14px rgba(10,0,148,.25)" }}>
               <Icon name="navigate" size={26} />
