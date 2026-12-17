@@ -7,12 +7,14 @@ import VisitLog from "./VisitLog";
 import RouteTab from "./RouteTab";
 import VisitDays from "./VisitDays";
 import { openVisit } from "./visitsDb";
-import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
+import { BottomNav, HomeContext, isoDate, errorText, Icon } from "./ui";
 import AccountsHeader from "./AccountsHeader";
 import MoreScreen, { CarsScreen, Top } from "./MoreScreen";
 import SalesScreen from "./Sales";
 import Notifications, { Bell } from "./Notifications";
 import AccountsPhone, { useWide, daysSinceContact } from "./AccountsPhone";
+import AccountScreen, { LiveFields } from "./AccountScreen";
+import ShelfList from "./ShelfList";
 import CallLog from "./CallLog";
 import useTeam from "./team";
 import CustomerCard from "./CustomerCard";
@@ -30,33 +32,27 @@ import printLogo from "./assets/printLogo";
 // Tiers are based on average monthly sales (last 6 full months). The database
 // calculates each customer's tier automatically when the monthly sales import is applied.
 const SPEND_TIERS = [
-  { value:"15000+",     label:"$15K+",     color:"#7c3aed", bg:"#ede9fe", dot:"#7c3aed" },
-  { value:"5000-15000", label:"$5K–15K",   color:"#16a34a", bg:"#dcfce7", dot:"#16a34a" },
-  { value:"2500-5000",  label:"$2.5K–5K",  color:"#2563eb", bg:"#dbeafe", dot:"#2563eb" },
-  { value:"1000-2500",  label:"$1K–2.5K",  color:"#0891b2", bg:"#cffafe", dot:"#0891b2" },
-  { value:"500-1000",   label:"$500–1K",   color:"#d97706", bg:"#fef3c7", dot:"#d97706" },
-  { value:"250-500",    label:"$250–500",  color:"#ea580c", bg:"#ffedd5", dot:"#ea580c" },
-  { value:"<250",       label:"<$250",     color:"#dc2626", bg:"#fee2e2", dot:"#dc2626" },
-  { value:"",           label:"No Sales",  color:"#6b7280", bg:"#f3f4f6", dot:"#9ca3af" },
+  { value:"10000+",     label:"Gold $10K+",       name:"GOLD",   color:"#8a6200", bg:"#fff1c2", dot:"#e0a800", grad:"linear-gradient(135deg,#3a2a00 0%,#8a6200 35%,#f2b705 62%,#5a4000 100%)", bar:"#ffd24a", text:"#fff" },
+  { value:"5000-10000", label:"Blue $5K–10K",     name:"BLUE",   color:"#1d4ed8", bg:"#dbeafe", dot:"#2563eb", grad:"linear-gradient(135deg,#050a4f 0%,#0b2a9c 45%,#1f5de0 100%)", bar:"#5aa9ff", text:"#fff" },
+  { value:"2500-5000",  label:"Silver $2.5K–5K",  name:"SILVER", color:"#475569", bg:"#e2e8f0", dot:"#94a3b8", grad:"linear-gradient(135deg,#454c58 0%,#9aa3b0 40%,#d9dee6 60%,#5d6573 100%)", bar:"#f1f5f9", text:"#fff" },
+  { value:"<2500",      label:"Red under $2.5K",  name:"RED",    color:"#b91c1c", bg:"#fee2e2", dot:"#dc2626", grad:"linear-gradient(135deg,#3b0000 0%,#a80000 45%,#d41a1a 100%)", bar:"#ff9a9a", text:"#fff" },
+  { value:"",           label:"No Sales",         name:"NO SALES", color:"#6b7280", bg:"#f3f4f6", dot:"#9ca3af", grad:"linear-gradient(135deg,#475569,#64748b)", bar:"#cbd5e1", text:"#fff" },
 ];
-// Old tier values (before Nov 2026) mapped to the closest new tier
-const LEGACY_TIERS = { "1500+":"1000-2500", "750-1500":"500-1000", "500-750":"500-1000" };
+// Old tier values (before Dec 17 2026) mapped to the closest new level
+const LEGACY_TIERS = { "15000+":"10000+", "5000-15000":"5000-10000", "1000-2500":"<2500", "500-1000":"<2500", "250-500":"<2500", "1500+":"<2500", "750-1500":"<2500", "500-750":"<2500" };
 const getSpendTier = spend => {
   const last = SPEND_TIERS[SPEND_TIERS.length-1];
   if(!spend) return last;
   const v = LEGACY_TIERS[spend]||spend;
   return SPEND_TIERS.find(t=>t.value===v)||last;
 };
-// Spend tier dropdown options with colors embedded in label
+// Spend level dropdown options
 const SPEND_OPTIONS = [
-  {value:"",           label:"— Select Spend Tier —",     color:"#6b7280"},
-  {value:"15000+",     label:"🟣  $15,000+ / month",       color:"#7c3aed"},
-  {value:"5000-15000", label:"🟢  $5,000 – $15,000 / mo",  color:"#16a34a"},
-  {value:"2500-5000",  label:"🔵  $2,500 – $5,000 / mo",   color:"#2563eb"},
-  {value:"1000-2500",  label:"🔷  $1,000 – $2,500 / mo",   color:"#0891b2"},
-  {value:"500-1000",   label:"🟡  $500 – $1,000 / mo",     color:"#d97706"},
-  {value:"250-500",    label:"🟠  $250 – $500 / mo",       color:"#ea580c"},
-  {value:"<250",       label:"🔴  Under $250 / mo",        color:"#dc2626"},
+  {value:"",           label:"— Select Spend Level —",        color:"#6b7280"},
+  {value:"10000+",     label:"🥇  Gold: $10,000+ / month",     color:"#8a6200"},
+  {value:"5000-10000", label:"🔵  Blue: $5,000 – $10,000",     color:"#1d4ed8"},
+  {value:"2500-5000",  label:"⚪  Silver: $2,500 – $5,000",    color:"#475569"},
+  {value:"<2500",      label:"🔴  Red: under $2,500",          color:"#b91c1c"},
 ];
 // ─── NAPA HOME BASE ───────────────────────────────────────────────────────────
 const NAPA_STORE = { name:"NAPA Auto Parts - Pilot Point", address:"1333 US-377, Pilot Point, TX 76258", lat:33.4090, lng:-96.9415 }; // the lot shared with Big Brand Tire Pilot Point (checked against the GPS tracker Dec 14)
@@ -131,7 +127,7 @@ const btn  = (bg,color="#fff")=>({padding:"9px 18px",background:bg,border:"none"
 // ─── ATOMS ────────────────────────────────────────────────────────────────────
 function PriBadge({p}){const c=priorityConfig[p]||{bg:"#f3f4f6",text:"#374151",dot:"#9ca3af"};return<span style={{background:c.bg,color:c.text,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700,display:"inline-flex",alignItems:"center",gap:4}}><span style={{width:6,height:6,borderRadius:"50%",background:c.dot,display:"inline-block"}}/>{p}</span>;}
 function StsBadge({s}){const bg=statusColors[s]||"#9ca3af";const txt=statusTextColors[s]||"#fff";return<span style={{background:bg,color:txt,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700}}>{s||"Unset"}</span>;}
-function SpendBadge({spend}){const t=getSpendTier(spend);return<span style={{background:t.bg,color:t.color,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700,display:"inline-flex",alignItems:"center",gap:4}}><span style={{width:6,height:6,borderRadius:"50%",background:t.dot,display:"inline-block"}}/>{t.label}</span>;}
+function SpendBadge({spend}){const t=getSpendTier(spend);const g={"Gold":["linear-gradient(#ffe27a,#f2b705)","#3a2a00"],"Blue":["linear-gradient(#5aa0ff,#1f5de0)","#fff"],"Silver":["linear-gradient(#f4f6f9,#b9c0cb)","#2b3340"],"Red":["linear-gradient(#ff6b6b,#d41a1a)","#fff"]}[t.name[0]+t.name.slice(1).toLowerCase()];return<span style={{background:g?g[0]:t.bg,color:g?g[1]:t.color,padding:"3px 10px",borderRadius:20,fontSize:12,fontWeight:800,display:"inline-flex",alignItems:"center",gap:4,boxShadow:g?"0 2px 0 rgba(0,0,0,.2)":"none"}}>{t.label}</span>;}
 function AddrLink({addr,style={}}){if(!addr)return<span style={{color:"#9ca3af"}}>—</span>;return<a href={mapsUrl(addr)} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{color:"#2563eb",fontSize:13,fontWeight:500,textDecoration:"none",display:"inline-flex",alignItems:"center",gap:3,...style}} onMouseEnter={e=>e.currentTarget.style.textDecoration="underline"} onMouseLeave={e=>e.currentTarget.style.textDecoration="none"}>📍 {addr}</a>;}
 function Fld({label,children}){return<div><label style={lbl}>{label}</label>{children}</div>;}
 
@@ -1188,73 +1184,62 @@ function PreVisitBrief({customer,onClose,onQuickLog,onStartVisit}){
   if(customer.notes&&customer.notes.toLowerCase().includes("milwaukee")){pitches.unshift("🔧 Customer mentioned Milwaukee tools — push M18 BOGO deal");}
   if(!customer.acctNum){pitches.push("📋 No POS account # yet — open an account today");}
 
+  const card={background:"#fff",borderRadius:16,boxShadow:"0 1px 3px rgba(10,0,148,.14)",padding:"12px 16px",marginTop:10};
+  const lab={fontSize:12,fontWeight:800,letterSpacing:".06em",textTransform:"uppercase",color:"#555f82",marginBottom:4};
+  const act={flex:1,minHeight:52,borderRadius:14,border:0,fontWeight:800,fontSize:15,fontFamily:"inherit",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,textDecoration:"none"};
+  const tone=isOverdue?"#b3261e":daysSince&&daysSince>30?"#d99a00":"#0b6b38";
   return(
-    <div className="sheet-back" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-      <div className="sheet" style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 60px rgba(0,0,0,0.3)"}}>
-        <div style={{background:NAPA_NAVY,padding:"18px 24px",borderRadius:"16px 16px 0 0",borderBottom:`3px solid ${NAPA_YELLOW}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-          <div>
-            <div style={{color:"#94a3b8",fontSize:11,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.08em"}}>Pre-Visit Brief</div>
-            <div style={{color:"#fff",fontWeight:800,fontSize:16}}>{customer.name}</div>
+    <div className="sheet-back" onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(16,22,64,.5)",zIndex:200,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
+      <div className="sheet" onClick={e=>e.stopPropagation()} style={{background:"#f2f4fa",borderRadius:"20px 20px 0 0",width:"100%",maxWidth:560,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 -8px 30px rgba(0,0,0,.25)"}}>
+        <div style={{background:NAPA_NAVY,padding:"16px 18px",borderRadius:"20px 20px 0 0",borderBottom:`4px solid ${NAPA_YELLOW}`,display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:2}}>
+          <div style={{minWidth:0}}>
+            <div style={{color:"#cbd5e1",fontSize:12,fontWeight:800,textTransform:"uppercase",letterSpacing:".06em"}}>Pre-visit brief</div>
+            <div style={{color:"#fff",fontWeight:800,fontSize:18,lineHeight:1.25}}>{customer.name}</div>
           </div>
-          <button onClick={onClose} style={{color:"#94a3b8",background:"none",border:"none",fontSize:22,cursor:"pointer"}}>✕</button>
+          <button onClick={onClose} aria-label="Close" style={{width:40,height:40,borderRadius:12,border:0,background:"rgba(255,255,255,.15)",color:"#fff",fontSize:20,cursor:"pointer",flex:"none"}}>✕</button>
         </div>
-        <div style={{padding:20}}>
-          {/* Status bar */}
-          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:14}}>
+        <div style={{padding:"2px 12px calc(env(safe-area-inset-bottom) + 14px)"}}>
+          <div style={{...card,display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
             <PriBadge p={customer.priority}/>{customer.status&&<StsBadge s={customer.status}/>}<SpendBadge spend={customer.monthlySpend}/>
-            {customer.isStocking&&<span style={{background:NAPA_YELLOW+"33",color:NAPA_NAVY,border:`1px solid ${NAPA_YELLOW}`,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700}}>📦 Stocking</span>}
+            {customer.isStocking&&<span style={{background:NAPA_YELLOW+"33",color:NAPA_NAVY,padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:700}}>📦 Stocking</span>}
           </div>
 
-          {/* Contact */}
-          <div style={{marginBottom:12,padding:"10px 14px",background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
-            <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
-              {customer.contact&&<div style={{fontSize:13,color:"#374151"}}><span style={{color:"#94a3b8",fontSize:11,fontWeight:700}}>CONTACT </span>{customer.contact}</div>}
-              {customer.phone&&<a href={`tel:${customer.phone}`} style={{fontSize:13,color:"#16a34a",fontWeight:700,textDecoration:"none"}}>📞 {customer.phone}</a>}
-              {customer.acctNum&&<div style={{fontSize:13,color:"#374151"}}><span style={{color:"#94a3b8",fontSize:11,fontWeight:700}}>ACCT </span>#{customer.acctNum}</div>}
-              {customer.competitor&&<div style={{fontSize:13,color:"#dc2626",fontWeight:700}}>⚡ vs {customer.competitor}</div>}
-            </div>
+          <div style={{...card,display:"flex",gap:"6px 18px",flexWrap:"wrap"}}>
+            {customer.contact&&<div style={{fontSize:15,fontWeight:700}}><span style={{color:"#555f82",fontSize:12,fontWeight:800}}>CONTACT </span>{customer.contact}</div>}
+            {customer.phone&&<a href={`tel:${customer.phone}`} style={{fontSize:15,color:NAPA_NAVY,fontWeight:800,textDecoration:"none"}}>📞 {customer.phone}</a>}
+            {customer.acctNum&&<div style={{fontSize:15,fontWeight:700}}><span style={{color:"#555f82",fontSize:12,fontWeight:800}}>ACCT </span>#{customer.acctNum}</div>}
+            {customer.competitor&&<div style={{fontSize:14,color:"#b3261e",fontWeight:800}}>⚡ vs {customer.competitor}</div>}
+            {!customer.contact&&!customer.phone&&!customer.acctNum&&<div style={{fontSize:14,color:"#555f82"}}>No contact info yet</div>}
           </div>
 
-          {/* Last contact */}
-          <div style={{marginBottom:12,padding:"10px 14px",background:isOverdue?"#fff5f5":daysSince&&daysSince>30?"#fff7ed":"#f0fdf4",borderRadius:10,border:`1.5px solid ${isOverdue?"#fca5a5":daysSince&&daysSince>30?"#fed7aa":"#bbf7d0"}`}}>
-            <div style={{fontWeight:700,fontSize:12,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}}>Last Contact</div>
-            <div style={{fontSize:14,fontWeight:700,color:isOverdue?"#dc2626":daysSince&&daysSince>30?"#ea580c":"#16a34a"}}>
-              {lastActivity?`${formatDate(lastActivity)} (${daysSince}d ago)`:"Never logged"}
-            </div>
-            {isOverdue&&<div style={{fontSize:12,color:"#dc2626",fontWeight:600,marginTop:3}}>⚠️ Follow-up was due {formatDate(customer.nextFollowUp)}</div>}
-            {!isOverdue&&customer.nextFollowUp&&<div style={{fontSize:12,color:"#64748b",marginTop:3}}>📅 Next follow-up: {formatDate(customer.nextFollowUp)}</div>}
+          <div style={card}>
+            <div style={lab}>Last contact</div>
+            <div style={{fontSize:20,fontWeight:800,color:tone}}>{lastActivity?`${formatDate(lastActivity)} · ${daysSince}d ago`:"Never logged"}</div>
+            {isOverdue&&<div style={{fontSize:13,color:"#b3261e",fontWeight:800,marginTop:4}}>Follow-up was due {formatDate(customer.nextFollowUp)}</div>}
+            {!isOverdue&&customer.nextFollowUp&&<div style={{fontSize:13,color:"#555f82",fontWeight:600,marginTop:4}}>Next follow-up: {formatDate(customer.nextFollowUp)}</div>}
           </div>
 
-          {/* Notes */}
-          {customer.notes&&<div style={{marginBottom:12,padding:"10px 14px",background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
-            <div style={{fontWeight:700,fontSize:12,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}}>Account Notes</div>
-            <div style={{fontSize:13,color:"#374151",lineHeight:1.5}}>{customer.notes}</div>
+          {customer.notes&&<div style={card}><div style={lab}>Account notes</div><div style={{fontSize:15,lineHeight:1.5}}>{customer.notes}</div></div>}
+
+          {pitches.length>0&&<div style={{...card,borderTop:`4px solid ${NAPA_YELLOW}`}}>
+            <div style={lab}>Pitch today</div>
+            {pitches.map((p,i)=><div key={i} style={{fontSize:15,lineHeight:1.4,padding:"8px 0",borderTop:i?"1px solid #e8ecf6":"none"}}>{p}</div>)}
           </div>}
 
-          {/* What to pitch */}
-          {pitches.length>0&&<div style={{marginBottom:12,padding:"10px 14px",background:"#fffbeb",borderRadius:10,border:"1.5px solid #fcd34d"}}>
-            <div style={{fontWeight:700,fontSize:12,color:"#92400e",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}}>💡 Pitch Today</div>
-            <ul style={{margin:0,padding:"0 0 0 18px",listStyle:"disc"}}>
-              {pitches.map((p,i)=><li key={i} style={{fontSize:13,color:"#374151",lineHeight:1.6,marginBottom:3}}>{p}</li>)}
-            </ul>
-          </div>}
-
-          {/* Recent activity */}
-          {recentLogs.length>0&&<div style={{marginBottom:16,padding:"10px 14px",background:"#f8fafc",borderRadius:10,border:"1.5px solid #e2e8f0"}}>
-            <div style={{fontWeight:700,fontSize:12,color:"#64748b",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}}>Recent Activity</div>
-            {recentLogs.map(log=>(
-              <div key={log.id} style={{marginBottom:6,paddingBottom:6,borderBottom:"1px solid #f1f5f9"}}>
-                <div style={{fontSize:11,color:"#94a3b8",fontWeight:600}}>{formatDate(log.date)}</div>
-                <div style={{fontSize:13,color:"#374151"}}>{log.note}</div>
+          {recentLogs.length>0&&<div style={card}>
+            <div style={lab}>Recent activity</div>
+            {recentLogs.map((log,i)=>(
+              <div key={log.id} style={{padding:"8px 0",borderTop:i?"1px solid #e8ecf6":"none"}}>
+                <div style={{fontSize:12,color:"#555f82",fontWeight:700}}>{formatDate(log.date)}</div>
+                <div style={{fontSize:15}}>{log.note}</div>
               </div>
             ))}
           </div>}
 
-          {/* Actions */}
-          <div style={{display:"flex",gap:8}}>
-            <button onClick={()=>{onClose();onStartVisit(customer);}} style={{...btn(NAPA_RED),flex:1,padding:"11px 0",fontSize:14}}>▶ Start Visit</button>
-            <button onClick={()=>{onClose();onQuickLog();}} style={{...btn(NAPA_NAVY),flex:1,padding:"11px 0",fontSize:14}}>⚡ Quick Log</button>
-            {customer.phone&&<a href={`tel:${customer.phone}`} style={{...btn("#16a34a"),textDecoration:"none",padding:"11px 16px",fontSize:14}}>📞 Call</a>}
+          <div style={{display:"flex",gap:8,marginTop:14}}>
+            <button onClick={()=>{onClose();onStartVisit(customer);}} style={{...act,background:NAPA_NAVY,color:"#fff"}}>Start visit</button>
+            <button onClick={()=>{onClose();onQuickLog();}} style={{...act,background:"#fff",color:NAPA_NAVY,boxShadow:"0 1px 3px rgba(10,0,148,.14)"}}>Quick log</button>
+            {customer.phone&&<a href={`tel:${customer.phone}`} style={{...act,background:"#fff",color:NAPA_NAVY,boxShadow:"0 1px 3px rgba(10,0,148,.14)"}}>Call</a>}
           </div>
         </div>
       </div>
@@ -1277,6 +1262,8 @@ function CRM({onSignOut}){
   const [sortBy,setSortBy]         = useState("spend");
   const [viewMode,setViewMode]     = useState("grid");
   const [selected,setSelected]     = useState(null);
+  const [editing,setEditing]       = useState(false);
+  const [shelfOpen,setShelfOpen]   = useState(false);
   const [showAdd,setShowAdd]       = useState(false);
   const [tab,setTab]               = useState("home");
   const [visitView,setVisitView]   = useState(null);
@@ -1526,10 +1513,21 @@ function CRM({onSignOut}){
             followUp={peek.nextFollowUp?{overdue:daysUntil(peek.nextFollowUp)<0,text:`${daysUntil(peek.nextFollowUp)<0?"Overdue":"Follow-up"}: ${formatDate(peek.nextFollowUp)}`}:null}
             reorder={peek.isStocking&&(peek.inventory||[]).some(i=>i.currentStock<i.parLevel)} mapLink={mapsUrl(peek.fullAddress||peek.address)} distance={!isNoPin(peek)?`${distFromStore(peek).toFixed(1)} mi`:null}
             busy={starting} onOpen={()=>{setSelected(peek);setPeek(null);}} onBrief={()=>{setShowBrief(peek);setPeek(null);}} onLog={()=>{setShowQuickLog(peek);setPeek(null);}} onVisit={()=>{const c=peek;setPeek(null);startVisit(c);}}/>
-          <button onClick={()=>{setSelected(peek);setPeek(null);}} style={{width:"100%",minHeight:48,marginTop:12,borderRadius:12,border:"2px solid #0A0094",background:"#fff",color:"#0A0094",fontWeight:800,fontSize:15,fontFamily:"inherit",cursor:"pointer"}}>Open full details and edit</button>
+          <button onClick={()=>{setSelected(peek);setPeek(null);}} style={{width:"100%",minHeight:52,marginTop:12,borderRadius:14,border:"2px solid #0A0094",background:"#fff",color:"#0A0094",fontWeight:800,fontSize:16,fontFamily:"inherit",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><Icon name="pencil" size={20}/>Open full details and edit</button>
         </div>
       </div>}
-      {selected   &&<DetailModal customer={selected} onClose={()=>setSelected(null)} onSave={c=>{updC(c);setSelected(null);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);}}/>}
+      {selected&&!wide&&!editing&&(()=>{const c=customers.find(x=>x.id===selected.id)||selected;return<AccountScreen c={c} tier={getSpendTier(c.monthlySpend)} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>} priBadge={<PriBadge p={c.priority}/>}
+        mapLink={mapsUrl(c.fullAddress||c.address||"")} busy={starting} visitDaysNode={<VisitDays customerId={c.id} compact/>}
+        onBack={()=>{setSelected(null);setShelfOpen(false);}} onEdit={()=>setEditing(true)} onVisit={()=>startVisit(c)} onBrief={()=>setShowBrief(c)} onLog={()=>setShowQuickLog(c)} onOpenShelf={()=>setShelfOpen(true)}
+        sections={[
+          ...(c.notes?[{icon:"pencil",title:"Notes",sub:c.notes,node:<div style={{fontSize:15,whiteSpace:"pre-wrap"}}>{c.notes}</div>}]:[]),
+          {icon:"clipboard",title:"Call log and visit notes",sub:`${(c.callLog||[]).length} entries`,node:<LiveFields key={"l"+c.id} c={c} onUpdate={updC} Panel={CallLogPanel}/>},
+          {icon:"bars",title:"Monthly spend history",node:<LiveFields key={"s"+c.id} c={c} onUpdate={updC} Panel={SpendHistoryPanel}/>},
+          {icon:"truck",title:"Deliveries",sub:"From the car trackers",node:<DeliveriesPanel customerId={c.id}/>},
+          {icon:"phone",title:"Phone calls",sub:"From the store phone log",node:<CallsPanel customerId={c.id}/>},
+        ]}/>;})()}
+      {selected&&!wide&&!editing&&shelfOpen&&selected.isStocking&&<ShelfList c={customers.find(x=>x.id===selected.id)||selected} onBack={()=>setShelfOpen(false)} onCount={c=>{setShelfOpen(false);startVisit(c);}} onEditParts={()=>{setShelfOpen(false);setEditing(true);}}/>}
+      {selected&&(wide||editing)&&<DetailModal customer={customers.find(x=>x.id===selected.id)||selected} onClose={()=>{setEditing(false);if(wide)setSelected(null);}} onSave={c=>{updC(c);setEditing(false);setSelected(wide?null:c);}} onStartVisit={startVisit} onDelete={id=>{delC(id);setSelected(null);setEditing(false);}}/>}
       {showAdd    &&<AddModal    onClose={()=>setShowAdd(false)}  onAdd={addC}/>}
       {showInv    &&<InvDash     customers={customers} onUpdate={updC} onClose={()=>setShowInv(false)} onPrint={()=>{setShowInv(false);setShowPrint(true);}} onStartVisit={startVisit}/>}
       {showPrint  &&<InvPrintModal customers={customers}          onClose={()=>setShowPrint(false)}/>}
