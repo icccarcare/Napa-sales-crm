@@ -4,15 +4,24 @@ import "leaflet/dist/leaflet.css";
 import { supabase } from "./supabase";
 import { patchCustomer } from "./visitsDb";
 import useVehicles, { seenText, isMoving, atStore } from "./useVehicles";
-import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, WEEK, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column } from "./ui";
+import { NAVY, RED, YELLOW, GRAY, LINE, DAYS, WEEK, isoDate, fmtDate, Header, BigButton, Chip, STATUS, StatusBadge, visitStatus, ErrorBox, searchStyle, cardStyle, column, Icon } from "./ui";
+
+const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
+const GOLD_BTN = "linear-gradient(#ffd75e,#f5b800)";
 
 // A customer saved at the old store point (noPin) has no real map pin yet
 const hasPin = (c, noPin) => !!(c.lat && c.lng) && !(Math.abs(c.lat - noPin.lat) < 0.00001 && Math.abs(c.lng - noPin.lng) < 0.00001);
 const destination = (c) => c.fullAddress || (c.address ? [c.address, c.town, "TX"].filter(Boolean).join(", ") : [c.name, c.town, "TX"].filter(Boolean).join(", "));
 const addressFor = (c) => (c.address && c.town ? `${c.address}, ${c.town}, TX` : c.fullAddress || "");
-const navLink = (c) => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(c))}`;
-function routeLink(list) {
-  const stops = list.slice(0, 10); // Google Maps limit: 9 stops on the way + the destination
+// Which maps app the phone uses: remembered on this phone
+const getMapApp = () => { try { return localStorage.getItem("napa.mapApp") === "apple" ? "apple" : "google"; } catch { return "google"; } };
+const MAP_NAME = { google: "Google Maps", apple: "Apple Maps" };
+const navLink = (c, app = "google") => app === "apple"
+  ? `https://maps.apple.com/?dirflg=d&daddr=${encodeURIComponent(destination(c))}`
+  : `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(c))}`;
+function routeLink(list, app = "google") {
+  const stops = list.slice(0, 10); // 10 stops at a time: 9 on the way + the last one
+  if (app === "apple") return `https://maps.apple.com/?dirflg=d&daddr=${stops.map((c) => encodeURIComponent(destination(c))).join("+to:")}`;
   const way = stops.slice(0, -1).map(destination).join("|");
   return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(stops[stops.length - 1]))}${way ? `&waypoints=${encodeURIComponent(way)}` : ""}`;
 }
@@ -21,6 +30,37 @@ function dateForDay(day) {
   const d = new Date();
   d.setDate(d.getDate() + ((DAYS.indexOf(day) - d.getDay() + 7) % 7));
   return isoDate(d);
+}
+// Best order: shortest loop from the store through every stop that has a map pin (straight-line miles, then a 2-opt tidy-up)
+const miles = (a, b) => {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(x));
+};
+function bestOrder(list, home, noPin) {
+  const pinned = list.filter((c) => hasPin(c, noPin)), loose = list.filter((c) => !hasPin(c, noPin));
+  if (pinned.length < 2) return { order: list, miles: 0 };
+  const pts = [home, ...pinned]; // index 0 = the store
+  const d = (i, j) => miles(pts[i], pts[j]);
+  let tour = [0], left = pinned.map((_, i) => i + 1);
+  while (left.length) { // nearest neighbour
+    const here = tour[tour.length - 1];
+    left.sort((a, b) => d(here, a) - d(here, b));
+    tour.push(left.shift());
+  }
+  tour.push(0); // back to the store
+  let better = true;
+  while (better) { // 2-opt: untangle crossing legs
+    better = false;
+    for (let i = 1; i < tour.length - 2; i++) for (let k = i + 1; k < tour.length - 1; k++) {
+      if (d(tour[i - 1], tour[k]) + d(tour[i], tour[k + 1]) < d(tour[i - 1], tour[i]) + d(tour[k], tour[k + 1]) - 1e-9) {
+        tour = [...tour.slice(0, i), ...tour.slice(i, k + 1).reverse(), ...tour.slice(k + 1)];
+        better = true;
+      }
+    }
+  }
+  const total = tour.slice(1).reduce((n, j, i) => n + d(tour[i], j), 0);
+  return { order: [...tour.slice(1, -1).map((j) => pinned[j - 1]), ...loose], miles: total };
 }
 const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -107,6 +147,8 @@ export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStar
   const [reorder, setReorder] = useState(false);
   const [editing, setEditing] = useState(false);
   const [flash, setFlash] = useState(null);
+  const [mapApp, setMapAppState] = useState(getMapApp);
+  const setMapApp = (a) => { setMapAppState(a); try { localStorage.setItem("napa.mapApp", a); } catch { /* private mode */ } };
   const planDate = dateForDay(day);
   const isToday = planDate === isoDate();
   const scheduleRef = useRef({});
@@ -175,6 +217,23 @@ export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStar
     await clearForDate(c);
     await saveSchedule(c.id, { visit_days: days.includes(day) ? days.filter((d) => d !== day) : [...days, day] });
   };
+  const [undo, setUndo] = useState(null); // { day, prev: [{id, n}], miles, skipped }
+  const optimize = () => {
+    const done = stops.filter((c) => statusOf(c) === "done"), todo = stops.filter((c) => statusOf(c) !== "done");
+    const { order: best, miles: mi } = bestOrder(todo, home, noPin);
+    const list = [...done, ...best];
+    const prev = stops.map((c, n) => ({ id: c.id, n: scheduleRef.current[c.id]?.day_order?.[day] }));
+    list.forEach((c, n) => saveSchedule(c.id, { day_order: { ...scheduleRef.current[c.id]?.day_order, [day]: n + 1 } }));
+    setUndo({ day, prev, miles: mi, loose: todo.filter((c) => !hasPin(c, noPin)).length });
+  };
+  const undoOptimize = () => {
+    undo.prev.forEach(({ id, n }) => {
+      const o = { ...scheduleRef.current[id]?.day_order };
+      if (n == null) delete o[undo.day]; else o[undo.day] = n;
+      saveSchedule(id, { day_order: o });
+    });
+    setUndo(null);
+  };
   const move = (i, dir) => {
     const list = [...stops];
     [list[i], list[i + dir]] = [list[i + dir], list[i]];
@@ -196,21 +255,25 @@ export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStar
   };
   const noPinCount = (view === "route" ? stops : customers).filter((c) => !hasPin(c, noPin)).length;
 
+  const seg = (on) => ({ flex: 1, minHeight: 44, borderRadius: 12, border: 0, fontFamily: "inherit", fontWeight: 800, fontSize: 15, cursor: "pointer", background: on ? "linear-gradient(#1a0ccf,#0A0094)" : "transparent", color: on ? "#fff" : NAVY, boxShadow: on ? "0 2px 0 #04004a" : "none" });
+  const pill = (on) => ({ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 999, border: on ? 0 : `2px solid ${NAVY}`, background: on ? GOLD_BTN : "#fff", color: on ? "#1a1a1a" : NAVY, fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer", boxShadow: on ? "0 2px 0 #c9a200" : "none" });
+  const other = mapApp === "google" ? "apple" : "google";
+
   return (
     <div style={column}>
       <Header title={view === "all" ? "Customer Map" : isToday ? "Today's Route" : `${day} Route`} subtitle={view === "all" ? "Pins colored by monthly spend" : fmtDate(planDate)} />
-      <div style={{ display: "flex", gap: 6, padding: "10px 12px 0" }}>
-        <Chip active={view === "route"} color={RED} onClick={() => setView("route")}>Route Planner</Chip>
-        <Chip active={view === "all"} color={RED} onClick={() => setView("all")}>All Customers Map</Chip>
+      <div style={{ display: "flex", gap: 4, margin: "12px 12px 0", padding: 4, background: "#fff", borderRadius: 16, boxShadow: SHADOW }}>
+        <button onClick={() => setView("route")} aria-pressed={view === "route"} style={seg(view === "route")}>Route Planner</button>
+        <button onClick={() => setView("all")} aria-pressed={view === "all"} style={seg(view === "all")}>All Customers Map</button>
       </div>
       {view === "route" && <div style={{ display: "flex", gap: 6, padding: "10px 12px 0" }}>
         {WEEK.map((d) => {
           const on = day === d, isTodayChip = d === DAYS[new Date().getDay()];
           const count = schedule ? Object.values(schedule).filter((r) => r.visit_days?.includes(d)).length : "–";
-          return <button key={d} onClick={() => { setDay(d); setReorder(false); }} aria-pressed={on} style={{ flex: 1, minWidth: 0, padding: "7px 0", borderRadius: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "center", border: `1.5px solid ${on ? NAVY : "#dde5f4"}`, background: on ? NAVY : "#fff", color: on ? "#fff" : NAVY }}>
+          return <button key={d} onClick={() => { setDay(d); setReorder(false); }} aria-pressed={on} style={{ flex: 1, minWidth: 0, padding: "8px 0 7px", borderRadius: 14, fontFamily: "inherit", cursor: "pointer", textAlign: "center", border: 0, background: on ? "linear-gradient(#1a0ccf,#0A0094)" : "#fff", color: on ? "#fff" : NAVY, boxShadow: on ? "0 3px 0 #04004a" : SHADOW }}>
             <div style={{ fontSize: 12, fontWeight: 800 }}>{d}</div>
-            <div style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.2 }}>{count}</div>
-            <div style={{ fontSize: 10, fontWeight: 700, color: on ? YELLOW : GRAY }}>{isTodayChip ? "today" : "stops"}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.15 }}>{count}</div>
+            <div style={{ fontSize: 10, fontWeight: 800, color: on ? YELLOW : GRAY }}>{isTodayChip ? "TODAY" : "stops"}</div>
           </button>;
         })}
       </div>}
@@ -224,53 +287,71 @@ export default function RouteTab({ customers, home, noPin, tiers, tierOf, onStar
       </div>}
 
       {view === "route" && <>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px 0" }}>
-          <div style={{ flex: 1, fontWeight: 800, color: NAVY }}>{stops.length} stop{stops.length === 1 ? "" : "s"}{isToday && stops.length > 0 && ` · ${stops.length - remaining.length} done`}</div>
-          {schedule && <Chip active color={RED} onClick={() => setEditing(true)}>＋ Add stops</Chip>}
-          {stops.length > 1 && <Chip active={reorder} onClick={() => setReorder((r) => !r)}>{reorder ? "Done" : "Reorder"}</Chip>}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 12px 0" }}>
+          <div style={{ flex: 1, fontWeight: 800, fontSize: 17, color: NAVY }}>{stops.length} stop{stops.length === 1 ? "" : "s"}{isToday && stops.length > 0 && <span style={{ color: GRAY, fontSize: 14, fontWeight: 700 }}> · {stops.length - remaining.length} done</span>}</div>
+          {schedule && <button onClick={() => setEditing(true)} style={pill(true)}>＋ Add stops</button>}
+          {stops.length > 1 && <button onClick={() => setReorder((r) => !r)} style={pill(reorder)}>{reorder ? "Done" : "Reorder"}</button>}
         </div>
+        {stops.length > 2 && !reorder && <div style={{ padding: "10px 12px 0" }}>
+          <button onClick={optimize} style={{ width: "100%", minHeight: 48, borderRadius: 14, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: SHADOW }}><Icon name="route" size={20} />Best order · shortest drive from the store</button>
+        </div>}
+        {undo && undo.day === day && <div style={{ margin: "10px 12px 0", padding: "10px 12px", borderRadius: 14, background: "#e3f4ea", color: "#0b6b32", display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 700 }}>
+          <span style={{ flex: 1, lineHeight: 1.3 }}>Stops put in the shortest order: about {Math.round(undo.miles)} mi round trip from the store (straight-line estimate).{undo.loose > 0 ? ` ${undo.loose} stop${undo.loose === 1 ? "" : "s"} with no map location went last.` : ""}</span>
+          <button onClick={undoOptimize} style={{ border: 0, background: "#fff", color: NAVY, fontWeight: 800, borderRadius: 10, padding: "8px 12px", fontFamily: "inherit", cursor: "pointer" }}>Undo</button>
+        </div>}
         {schedule && stops.length === 0 && <div style={{ padding: 28, textAlign: "center", color: GRAY }}>No stops for {day} yet. Tap ＋ Add stops.</div>}
 
         {stops.map((c, i) => {
           const st = statusOf(c);
           const v = isToday ? todays[c.id] : null;
+          const dot = st === "none" ? "linear-gradient(#1a0ccf,#0A0094)" : st === "active" ? "linear-gradient(#ffd75e,#f5b800)" : "linear-gradient(#1aa14f,#0b6b32)";
           return (
-            <div key={c.id} id={`stop-${c.id}`} style={{ ...cardStyle, display: "flex", gap: 10, outline: flash === c.id ? `3px solid ${YELLOW}` : "none" }}>
-              <div style={{ width: 34, height: 34, borderRadius: "50%", background: STATUS[st].pin, color: STATUS[st].pinText, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, flexShrink: 0 }}>{i + 1}</div>
+            <div key={c.id} id={`stop-${c.id}`} style={{ margin: "10px 12px 0", padding: 12, background: "#fff", borderRadius: 16, boxShadow: SHADOW, display: "flex", gap: 10, outline: flash === c.id ? `3px solid ${YELLOW}` : "none" }}>
+              <div style={{ width: 38, height: 38, borderRadius: "50%", background: dot, color: st === "active" ? NAVY : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 17, flexShrink: 0, boxShadow: "0 0 0 3px #fff, 0 2px 6px rgba(10,0,148,.3)" }}>{i + 1}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <div onClick={() => onOpenCustomer(c)} style={{ fontWeight: 800, color: NAVY, cursor: "pointer" }}>{c.name}</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                  <div onClick={() => onOpenCustomer(c)} style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.2, color: NAVY, cursor: "pointer" }}>{c.name}</div>
                   {isToday && <StatusBadge status={st} />}
                 </div>
-                <div style={{ fontSize: 13, color: GRAY, marginTop: 2 }}>{destination(c)}</div>
-                <div style={{ fontSize: 12, color: GRAY, marginTop: 2 }}>{c.isStocking ? `📦 ${(c.inventory || []).length} shelf items` : "Non-stocking"}{c.lastVisit ? ` · Last visit ${fmtDate(c.lastVisit)}` : ""}</div>
-                {!reorder && <div style={{ display: "flex", gap: 6, marginTop: 9 }}>
-                  <a href={navLink(c)} target="_blank" rel="noreferrer" style={{ flex: 1, textAlign: "center", padding: "9px 0", borderRadius: 9, border: `2px solid ${NAVY}`, color: NAVY, fontWeight: 800, fontSize: 13, textDecoration: "none" }}>🧭 Navigate</a>
-                  {st === "none" && <button onClick={() => setForDate(c, false)} style={{ width: 60, borderRadius: 9, border: `1.5px solid ${LINE}`, background: "#fff", color: GRAY, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Skip</button>}
-                  {isToday && <button disabled={busy} onClick={() => (v ? onOpenVisit(v, c) : onStartVisit(c))} style={{ flex: 1, borderRadius: 9, border: 0, background: RED, color: "#fff", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{st === "none" ? "Start visit" : st === "active" ? "Continue" : "View visit"}</button>}
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 5, fontSize: 13, color: GRAY, marginTop: 3 }}><span style={{ display: "flex", marginTop: 1, flex: "none" }}><Icon name="pin" size={15} /></span>{destination(c)}</div>
+                <div style={{ fontSize: 12, color: GRAY, marginTop: 3 }}>{c.isStocking ? `${(c.inventory || []).length} shelf items` : "Non-stocking"}{c.lastVisit ? ` · Last visit ${fmtDate(c.lastVisit)}` : ""}</div>
+                {!reorder && <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+                  <a href={navLink(c, mapApp)} target="_blank" rel="noreferrer" style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, borderRadius: 12, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 14, textDecoration: "none" }}><Icon name="navigate" size={18} />Navigate</a>
+                  {st === "none" && <button onClick={() => setForDate(c, false)} style={{ width: 62, minHeight: 44, borderRadius: 12, border: `1.5px solid ${LINE}`, background: "#fff", color: GRAY, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Skip</button>}
+                  {isToday && <button disabled={busy} onClick={() => (v ? onOpenVisit(v, c) : onStartVisit(c))} style={{ flex: 1, minHeight: 44, borderRadius: 12, border: 0, background: "linear-gradient(#e51d1d,#b30000)", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 3px 0 #7a0000" }}>{st === "none" ? "Start visit" : st === "active" ? "Continue" : "View visit"}</button>}
                 </div>}
               </div>
               {reorder && <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {[[-1, "▲"], [1, "▼"]].map(([dir, label]) => <button key={dir} aria-label={dir < 0 ? "Move up" : "Move down"} disabled={(dir < 0 && i === 0) || (dir > 0 && i === stops.length - 1)} onClick={() => move(i, dir)} style={{ width: 42, height: 36, borderRadius: 8, border: `1.5px solid ${LINE}`, background: "#fff", cursor: "pointer" }}>{label}</button>)}
+                {[[-1, "▲"], [1, "▼"]].map(([dir, label]) => <button key={dir} aria-label={dir < 0 ? "Move up" : "Move down"} disabled={(dir < 0 && i === 0) || (dir > 0 && i === stops.length - 1)} onClick={() => move(i, dir)} style={{ width: 44, height: 38, borderRadius: 10, border: `1.5px solid ${LINE}`, background: "#fff", cursor: "pointer" }}>{label}</button>)}
               </div>}
             </div>
           );
         })}
 
-        {isToday && !reorder && remaining.length > 0 && <div style={{ padding: "12px 12px 0" }}>
-          <a href={routeLink(remaining)} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
-            <BigButton color={NAVY}>🧭 Navigate all remaining stops ({remaining.length})</BigButton>
-          </a>
-          {remaining.length > 10 && <div style={{ fontSize: 12, color: GRAY, marginTop: 4 }}>Google Maps takes 10 stops at a time. This opens the next 10.</div>}
-        </div>}
-
         {skipped.length > 0 && <>
           <div style={{ padding: "16px 14px 0", fontWeight: 800, fontSize: 13, color: GRAY }}>SKIPPED ({skipped.length})</div>
-          {skipped.map((c) => <div key={c.id} style={{ ...cardStyle, display: "flex", alignItems: "center", gap: 10 }}>
+          {skipped.map((c) => <div key={c.id} style={{ margin: "8px 12px 0", padding: "10px 12px", background: "#fff", borderRadius: 16, boxShadow: SHADOW, display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, textDecoration: "line-through", color: GRAY, fontWeight: 700 }}>{c.name}</div>
-            <Chip active onClick={() => clearForDate(c)}>Add back</Chip>
+            <button onClick={() => clearForDate(c)} style={pill(true)}>Add back</button>
           </div>)}
         </>}
+
+        {!reorder && remaining.length > 0 && <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 64px)", zIndex: 15, padding: "14px 12px 8px", marginTop: 6, background: "linear-gradient(rgba(243,246,251,0),#f3f6fb 30%)" }}>
+          <div style={{ display: "flex", gap: 8 }}>
+            <a href={routeLink(remaining, mapApp)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 12, minHeight: 60, borderRadius: 16, background: GOLD_BTN, color: NAVY, boxShadow: "0 3px 0 #c9a200, 0 6px 14px rgba(10,0,148,.25)" }}>
+              <Icon name="navigate" size={26} />
+              <span style={{ textAlign: "left", lineHeight: 1.15 }}>
+                <span style={{ display: "block", fontSize: 18, fontWeight: 800 }}>Start route</span>
+                <span style={{ display: "block", fontSize: 12, fontWeight: 700, opacity: 0.8 }}>{Math.min(remaining.length, 10)} stop{Math.min(remaining.length, 10) === 1 ? "" : "s"} · opens {MAP_NAME[mapApp]}</span>
+              </span>
+            </a>
+            <button onClick={() => setMapApp(other)} aria-label={`Switch to ${MAP_NAME[other]}`} style={{ width: 92, flex: "none", minHeight: 60, borderRadius: 16, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontFamily: "inherit", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, boxShadow: SHADOW }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: GRAY }}>Switch to</span>
+              <span style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.1, textAlign: "center" }}>{MAP_NAME[other]}</span>
+            </button>
+          </div>
+          {remaining.length > 10 && <div style={{ fontSize: 12, color: GRAY, marginTop: 6 }}>Maps takes 10 stops at a time. After you finish, tap Start route again for the next 10.</div>}
+        </div>}
       </>}
       {editing && <AddStops customers={customers} day={day} planDate={planDate} weekly={weekly} isOn={isOn} onWeekly={toggleWeekly} onDate={(c) => (isOn(c) ? setForDate(c, false) : setForDate(c, true))} onClose={() => setEditing(false)} />}
     </div>
