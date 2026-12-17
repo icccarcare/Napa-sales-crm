@@ -148,7 +148,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
     return last ? `${Math.floor((new Date() - new Date(last + "T12:00:00")) / 86400000)} days` : "Never logged";
   };
   // Banner card: gradient banner with art, white panel below
-  const Shell = ({ tone = "navy", icon, title, subtitle, art, artW = "40%", onClick, children }) => {
+  const Shell = ({ tone = "navy", icon, title, subtitle, art, artW = "34%", onClick, children }) => {
     const orange = tone === "orange";
     const Tag = onClick ? "button" : "div";
     return (
@@ -157,9 +157,9 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
           {art && <span style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: artW, WebkitMaskImage: "linear-gradient(to left,#000 62%,transparent)", maskImage: "linear-gradient(to left,#000 62%,transparent)" }}>{art}</span>}
           <span style={{ display: "flex", flex: "none" }}><Icon name={icon} size={38} /></span>
           <span style={{ width: 3, alignSelf: "stretch", margin: "26px 0", borderRadius: 2, background: YELLOW, flex: "none" }} />
-          <span style={{ position: "relative", minWidth: 0 }}>
+          <span style={{ position: "relative", minWidth: 0, maxWidth: "60%" }}>
             <span style={{ display: "block", fontSize: 18, fontWeight: 800, lineHeight: 1.15, whiteSpace: "pre-line", textShadow: "0 2px 4px rgba(0,0,0,.35)" }}>{title}</span>
-            {subtitle && <span style={{ display: "block", fontSize: 15, fontWeight: 600, opacity: 0.92, marginTop: 2 }}>{subtitle}</span>}
+            {subtitle && <span style={{ display: "block", fontSize: 14, fontWeight: 600, opacity: 0.92, marginTop: 2, lineHeight: 1.2 }}>{subtitle}</span>}
           </span>
         </div>
         <div style={{ flex: 1, background: orange ? "#fff7ee" : "#fff", borderRadius: 17, overflow: "hidden", color: "#101640", display: "flex", flexDirection: "column", width: "100%" }}>{children}</div>
@@ -194,7 +194,7 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         </>}
       </div>
     </div>,
-    cars.length > 0 && <Shell key="cars" icon="truck" title="DELIVERY CARS" art={<VanArt />}>
+    cars.length > 0 && <Shell key="cars" icon="truck" title={"DELIVERY\nCARS"} art={<VanArt />}>
       {cars.map((c, i) => {
         const drop = drops.find((x) => x.imei === c.imei && new Date(x.arrived_at).toDateString() === new Date().toDateString());
         const fuel = c.stats?.fuelLevel;
@@ -202,18 +202,18 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         const hasMil = !!c.stats?.mil;
         const where = isMoving(c) ? `Moving – ${Math.round(c.last_speed)} mph` : atStore(c) ? "At NAPA" : "Parked";
         const low = fuel != null && fuel < 25;
-        return <div key={c.imei} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 14px", borderTop: i ? "1px solid #e3e8f5" : 0 }}>
-          <span style={{ width: 46, height: 46, borderRadius: 13, background: "linear-gradient(#1aa14f,#0b6b32)", color: "#fff", fontWeight: 800, fontSize: 24, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", boxShadow: "0 2px 0 #08521f" }}>{String(c.nickname || "?").charAt(0)}</span>
+        return <div key={c.imei} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 10px", borderTop: i ? "1px solid #e3e8f5" : 0 }}>
+          <span style={{ width: 42, height: 42, borderRadius: 12, background: "linear-gradient(#1aa14f,#0b6b32)", color: "#fff", fontWeight: 800, fontSize: 24, display: "flex", alignItems: "center", justifyContent: "center", flex: "none", boxShadow: "0 2px 0 #08521f" }}>{String(c.nickname || "?").charAt(0)}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontSize: 21, fontWeight: 800, color: NAVY, lineHeight: 1.1 }}>{c.nickname}</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#555f82", marginTop: 3, whiteSpace: "nowrap" }}><Icon name={isMoving(c) ? "route" : "pin"} size={15} />{where} · {seenText(c.last_seen)}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#555f82", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Icon name={isMoving(c) ? "route" : "pin"} size={15} />{where} · {seenText(c.last_seen)}</span>
             {drop && <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 800, marginTop: 3 }}>Last delivery: {drop.customers?.name || "customer"} · {timeText(drop.arrived_at)}</span>}
-            {(fuel != null || hasMil) && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, marginTop: 5, whiteSpace: "nowrap" }}>
+            {(fuel != null || hasMil) && <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, marginTop: 5, whiteSpace: "nowrap", overflow: "hidden" }}>
               {fuel != null && <span style={{ display: "flex", alignItems: "center", gap: 5, color: low ? RED : "#555f82", fontWeight: 700 }}><Icon name="fuel" size={17} />{Math.round(fuel)}% fuel</span>}
               {hasMil && <span style={{ display: "flex", alignItems: "center", gap: 5, color: engineOn ? RED : "#0b6b32", fontWeight: 800 }}><Icon name="engine" size={17} />{engineOn ? "Check engine" : "Engine OK"}{!engineOn && <Icon name="check" size={16} />}</span>}
             </span>}
           </span>
-          <button onClick={() => setCarOpen(c)} style={{ ...outBtn, flex: "none", minHeight: 44, padding: "0 12px" }}>Trips ›</button>
+          <button onClick={() => setCarOpen(c)} style={{ ...outBtn, flex: "none", minHeight: 42, padding: "0 10px", fontSize: 14 }}>Trips ›</button>
         </div>;
       })}
     </Shell>,
