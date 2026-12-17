@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo } from "react";
+import shield from "./assets/napa-shield.png";
 import { NAVY, YELLOW, RED, GREEN, GRAY, BODY, FONT, Icon, fmtDate, column } from "./ui";
 
 const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
@@ -36,7 +37,7 @@ function Fold({ icon, title, sub, children }) {
 }
 
 function NapaHex({ size = 30 }) {
-  return <svg width={size * 1.15} height={size} viewBox="0 0 46 40"><polygon points="12,1 34,1 45,20 34,39 12,39 1,20" fill="#FFC836" stroke="#0A0094" strokeWidth="1.5" /><text x="23" y="25" textAnchor="middle" fontSize="13" fontWeight="900" fontStyle="italic" fill="#0A0094" fontFamily="Arial Black, Arial, sans-serif">NAPA</text></svg>;
+  return <img src={shield} alt="NAPA" width={size * 1.03} height={size} style={{ display: "block" }} />;
 }
 
 // The six full calendar months before this one (same rule as the spend levels)
@@ -53,6 +54,8 @@ function SpendBanner({ c, tier }) {
   const recent = vals.slice(3).reduce((a, b) => a + b, 0), before = vals.slice(0, 3).reduce((a, b) => a + b, 0);
   const trend = before === 0 && recent === 0 ? null : before === 0 || recent > before * 1.1 ? ["Rising", "#1f9d4c"] : recent < before * 0.9 ? ["Falling", "#c62828"] : ["Steady", "#1f9d4c"];
   const max = Math.max(...vals, 1);
+  const monthColor = (v) => v >= 10000 ? "#ffd24a" : v >= 5000 ? "#4f9dff" : v >= 2500 ? "#e5e9f0" : "#ff5c5c";
+  const monthName = months.map((m) => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString("en-US", { month: "short" }));
   return (
     <div style={{ borderRadius: 16, background: tier.grad, color: tier.text, padding: "14px 16px", boxShadow: "0 3px 0 rgba(0,0,0,.25), 0 6px 14px rgba(0,0,0,.2)", position: "relative", overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(120deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 40%)" }} />
@@ -67,8 +70,13 @@ function SpendBanner({ c, tier }) {
         </div>
         <div style={{ flex: "none", width: 150 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8 }}><NapaHex size={26} /><span style={{ fontSize: 22, fontWeight: 800, letterSpacing: ".02em", textShadow: "0 1px 3px rgba(0,0,0,.4)" }}>{tier.name}</span></div>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 44, marginTop: 6, background: "rgba(0,0,0,.28)", borderRadius: 10, padding: "6px 8px" }}>
-            {vals.map((v, i) => <div key={i} style={{ flex: 1, height: `${Math.max(8, (v / max) * 100)}%`, borderRadius: "3px 3px 0 0", background: tier.bar, opacity: i === 5 ? 1 : 0.8 }} />)}
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 62, marginTop: 6, background: "rgba(0,0,0,.32)", borderRadius: 10, padding: "6px 8px 4px" }}>
+            {vals.map((v, i) => (
+              <div key={i} title={`${monthName[i]}: $${Math.round(v).toLocaleString()}`} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: 2 }}>
+                <div style={{ width: "100%", height: `${Math.max(6, (v / max) * 100)}%`, minHeight: 4, borderRadius: "3px 3px 0 0", background: monthColor(v), boxShadow: "0 1px 0 rgba(0,0,0,.3)" }} />
+                <div style={{ fontSize: 9, fontWeight: 700, opacity: 0.9, lineHeight: 1 }}>{monthName[i]}</div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
