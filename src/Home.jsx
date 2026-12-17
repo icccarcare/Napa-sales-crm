@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import Challenge from "./Challenge";
 import { supabase } from "./supabase";
 import useTeam from "./team";
 import useWeather from "./useWeather";
@@ -13,7 +14,16 @@ import { NAVY, RED, YELLOW, GREEN, GRAY, isoDate, ErrorBox, column } from "./ui"
 
 const label = { fontSize: 11, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em" };
 const Chevron = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={GRAY} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>;
-const whiteCard = { background: "#fff", borderRadius: 14, border: "1.5px solid #dde5f4", padding: 14, boxSizing: "border-box" };
+const SHADOW = "0 1px 3px rgba(10,0,148,.14)";
+const whiteCard = { background: "#fff", borderRadius: 16, border: 0, boxShadow: SHADOW, padding: 16, boxSizing: "border-box" };
+const TILE = { red: ["#fde8e8", RED], amber: ["#fff4d1", "#9a6a00"], navy: ["#e8ecf8", NAVY] };
+const ROW_ICON = {
+  task: <path d="M5 12l4 4 10-10" />,
+  call: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" />,
+  route: <><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z" /><path d="M9 4v14M15 6v14" /></>,
+  warn: <><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></>,
+  clock: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>,
+};
 
 // Route stops, overdue follow-ups for today
 function useStops(today) {
@@ -36,13 +46,15 @@ function useStops(today) {
 }
 
 // One row in "Do this now"
-function NowRow({ tone, text, count, onClick, first }) {
-  const c = { red: RED, amber: "#9a6a00", navy: NAVY }[tone] || NAVY;
+function NowRow({ tone, icon, text, count, onClick, first }) {
+  const [bg, c] = TILE[tone] || TILE.navy;
   return (
-    <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 52, padding: "8px 14px", background: "#fff", border: 0, borderTop: first ? 0 : "1px solid #eef2f9", fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-      <span style={{ width: 10, height: 10, borderRadius: 5, background: c, flex: "none" }} />
-      <span style={{ flex: 1, fontSize: 15, fontWeight: 800, color: NAVY }}>{text}</span>
-      <span style={{ fontSize: 15, fontWeight: 800, color: c }}>{count}</span>
+    <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 56, padding: "8px 14px", background: "#fff", border: 0, borderTop: first ? 0 : "1px solid #eef2f9", fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+      <span style={{ width: 38, height: 38, borderRadius: 10, background: bg, color: c, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ROW_ICON[icon]}</svg>
+      </span>
+      <span style={{ flex: 1, fontSize: 16, fontWeight: 800, color: NAVY }}>{text}</span>
+      <span style={{ fontSize: 16, fontWeight: 800, color: c }}>{count}</span>
       <Chevron />
     </button>
   );
@@ -59,6 +71,7 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
   const [tasks, setTasks] = useState([]);
   const [slide, setSlide] = useState(0);
   const track = useRef(null);
+  const chalRef = useRef(null);
   useEffect(() => {
     const loadT = () => listTasks().then(setTasks).catch(() => {});
     loadT();
@@ -87,11 +100,11 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
   const unknown = ins.length - known.length;
 
   const rows = [
-    dueTasks.length > 0 && { tone: "red", text: dueTasks.length === 1 ? "1 task due" : `${dueTasks.length} tasks due`, count: dueTasks.length, go: onTasks },
-    overdue > 0 && { tone: "red", text: "Overdue follow-ups", count: overdue, go: onCalls },
-    unknown > 0 && { tone: "amber", text: `Unknown callers (${callDay(calls[0].called_at)})`, count: unknown, go: () => setShowLog(true) },
-    stops && stops.total > 0 && { tone: "navy", text: "Route stops today", count: `${stops.done} of ${stops.total}`, go: onRoute },
-    neglected > 0 && { tone: "amber", text: "Not contacted in 60+ days", count: neglected, go: onSearch },
+    dueTasks.length > 0 && { tone: "red", icon: "task", text: dueTasks.length === 1 ? "1 task due" : `${dueTasks.length} tasks due`, count: dueTasks.length, go: onTasks },
+    overdue > 0 && { tone: "red", icon: "clock", text: "Overdue follow-ups", count: overdue, go: onCalls },
+    unknown > 0 && { tone: "amber", icon: "call", text: `Unknown callers (${callDay(calls[0].called_at)})`, count: unknown, go: () => setShowLog(true) },
+    stops && stops.total > 0 && { tone: "navy", icon: "route", text: "Route stops today", count: `${stops.done} of ${stops.total}`, go: onRoute },
+    neglected > 0 && { tone: "amber", icon: "warn", text: "Not contacted in 60+ days", count: neglected, go: onSearch },
   ].filter(Boolean);
 
   const onScroll = (e) => {
@@ -119,7 +132,7 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
       <div style={{ display: "flex", justifyContent: "space-between" }}><span style={label}>{reported ? "Today's sales" : "Last report"}</span>{todayGoal != null && reported && <span style={{ fontSize: 12, fontWeight: 800, color: GRAY }}>goal {money(todayGoal)}</span>}</div>
       {d ? <>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}><span style={{ fontSize: 32, fontWeight: 800, color: NAVY }}>{money(d.today.sales)}</span>{todayGoal != null && reported && <span style={{ fontSize: 14, fontWeight: 800, color: GRAY }}>{Math.round((d.today.sales / todayGoal) * 100)}%</span>}</div>
-        <div style={{ height: 8, background: "#dfe6f5", borderRadius: 4, marginTop: 6 }}><div style={{ width: `${Math.min(100, todayGoal && reported ? (d.today.sales / todayGoal) * 100 : 0)}%`, height: "100%", background: NAVY, borderRadius: 4 }} /></div>
+        <div style={{ height: 8, background: "#dfe6f5", borderRadius: 4, marginTop: 6 }}><div style={{ width: `${Math.min(100, todayGoal && reported ? (d.today.sales / todayGoal) * 100 : (d.mtd.sales / d.month.goal) * 100)}%`, height: "100%", background: NAVY, borderRadius: 4 }} /></div>
         <div style={{ fontSize: 14, fontWeight: 800, color: pace >= 100 ? GREEN : RED, marginTop: 10 }}>Month: {pace.toFixed(0)}% of plan</div>
         <div style={{ fontSize: 13, color: GRAY, marginTop: 2 }}>{money(d.mtd.sales)} of {money(d.mtd.plan)} to date · see goals ›</div>
       </> : <div style={{ color: GRAY, marginTop: 8 }}>{report === null ? "No sales report loaded yet." : "Loading…"}</div>}
@@ -150,34 +163,35 @@ export default function Home({ overdue, neglected, onRoute, onCalls, onTasks, on
       </> : <div style={{ color: GRAY, marginTop: 8 }}>No calls loaded yet.</div>}
     </button>,
     // 5. Challenge
-    d?.challenge && <button key="chal" onClick={onSales} style={{ ...slideBox, ...whiteCard, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
+    d?.challenge && <button key="chal" onClick={() => chalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{ ...slideBox, ...whiteCard, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
       <div style={{ display: "flex", justifyContent: "space-between" }}><span style={label}>Sell-out challenge</span></div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}><span style={{ fontSize: 34, fontWeight: 800, color: NAVY }}>{challengeLeft ?? "—"}</span><span style={{ fontSize: 14, color: GRAY }}>items left</span></div>
-      <div style={{ fontSize: 13, color: GRAY, marginTop: 6 }}>Tap for the full list and spiffs ›</div>
+      <div style={{ fontSize: 13, color: GRAY, marginTop: 6 }}>Tap for the full list and spiffs ↓</div>
     </button>,
   ].filter(Boolean);
 
   return (
     <div style={{ ...column, paddingBottom: 12 }}>
       <div style={{ padding: "12px 12px 0" }}>
-        <button onClick={onSearch} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 48, padding: "0 14px", borderRadius: 12, border: "1.5px solid #c8d3e8", background: "#fff", color: GRAY, fontSize: 16, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+        <button onClick={onSearch} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 48, padding: "0 14px", borderRadius: 14, border: 0, boxShadow: SHADOW, background: "#fff", color: GRAY, fontSize: 16, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
           Search customers, phones, parts
         </button>
       </div>
 
-      <div style={{ padding: "14px 14px 6px", ...label }}>Do this now</div>
-      <div style={{ margin: "0 12px", background: "#fff", borderRadius: 14, border: "1.5px solid #dde5f4", overflow: "hidden" }}>
-        {rows.length === 0 ? <div style={{ padding: 14, color: GRAY, fontSize: 15 }}>All clear. Nothing needs you right now.</div>
-          : rows.map((r, i) => <NowRow key={r.text} first={i === 0} tone={r.tone} text={r.text} count={r.count} onClick={r.go} />)}
-      </div>
-
-      <div ref={track} onScroll={onScroll} style={{ display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", padding: "14px 12px 4px", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>{slides}</div>
+      <div ref={track} onScroll={onScroll} style={{ display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", padding: "12px 12px 4px", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>{slides}</div>
       <div style={{ display: "flex", justifyContent: "center", gap: 6, padding: "6px 0 4px" }}>
         {slides.map((s, i) => <span key={s.key} style={{ width: i === slide ? 18 : 7, height: 7, borderRadius: 4, background: i === slide ? NAVY : "#c8d3e8", transition: "width .15s" }} />)}
       </div>
 
+      <div style={{ padding: "14px 14px 6px", ...label }}>Do this now</div>
+      <div style={{ margin: "0 12px", background: "#fff", borderRadius: 16, boxShadow: SHADOW, overflow: "hidden" }}>
+        {rows.length === 0 ? <div style={{ padding: 14, color: GRAY, fontSize: 15 }}>All clear. Nothing needs you right now.</div>
+          : rows.map((r, i) => <NowRow key={r.text} first={i === 0} tone={r.tone} icon={r.icon} text={r.text} count={r.count} onClick={r.go} />)}
+      </div>
+
       <ErrorBox error={error} onRetry={load} />
+      {d?.challenge && <div ref={chalRef} style={{ scrollMarginTop: 70 }}><Challenge challenge={d.challenge} reportDate={report.report_date} sales={challengeSales} /></div>}
       <div style={{ marginTop: 8 }}>{children}</div>
 
       {members.length > 0 && <div style={{ padding: "12px 12px 0" }}>
