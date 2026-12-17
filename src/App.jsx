@@ -9,7 +9,10 @@ import VisitDays from "./VisitDays";
 import { openVisit } from "./visitsDb";
 import { BottomNav, HomeContext, isoDate, errorText } from "./ui";
 import AccountsHeader from "./AccountsHeader";
-import AppMenu from "./AppMenu";
+import MoreScreen, { CarsScreen, Top } from "./MoreScreen";
+import SalesScreen from "./Sales";
+import CallLog from "./CallLog";
+import useTeam from "./team";
 import CustomerCard from "./CustomerCard";
 import useVisitDays from "./useVisitDays";
 import usePhoneBack from "./usePhoneBack";
@@ -1280,6 +1283,8 @@ function CRM({onSignOut}){
   const [showPrint,setShowPrint]   = useState(false);
   const [showDash,setShowDash]     = useState(false);
   const [showCalls,setShowCalls]   = useState(false);
+  const [showCallLog,setShowCallLog] = useState(false);
+  const [focusSearch,setFocusSearch] = useState(false);
   const [showPromos,setShowPromos] = useState(false);
   const [showBrief,setShowBrief]   = useState(null);
   const [showQuickLog,setShowQuickLog] = useState(null);
@@ -1311,7 +1316,7 @@ function CRM({onSignOut}){
   };
   const home={goHome};
   const visitDays=useVisitDays();
-  const overlay=!!(selected||showAdd||showInv||showPrint||showDash||showCalls||showPromos||showBrief||showQuickLog);
+  const overlay=!!(selected||showAdd||showInv||showPrint||showDash||showCalls||showCallLog||showPromos||showBrief||showQuickLog);
   usePhoneBack(overlay||!!visitView||tab!=="home",[tab,overlay,visitView?.visit.id].join("|"),()=>{
     if(overlay){closeAll();setShowAdd(false);setShowPrint(false);setShowPromos(false);setShowQuickLog(null);}
     else if(visitView)setVisitView(null);
@@ -1358,7 +1363,8 @@ function CRM({onSignOut}){
   const visitCustomer=visitView&&customers.find(c=>c.id===visitView.id);
   if(visitCustomer)return<HomeContext.Provider value={home}><Visit onHome={goHome} key={visitView.visit.id} visit={visitView.visit} customer={visitCustomer} onCustomerChange={syncC} onBack={()=>{setVisitView(null);window.scrollTo(0,0);}}/></HomeContext.Provider>;
 
-  const menu=<AppMenu overdue={stats.overdue} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onAdd={()=>setShowAdd(true)} onDashboard={()=>setShowDash(true)} onCalls={()=>setShowCalls(true)} onPromos={()=>setShowPromos(true)} onInventory={()=>setShowInv(true)} onSignOut={onSignOut}/>;
+  const menu=<MeBadge onClick={()=>{setTab("more");window.scrollTo(0,0);}}/>;
+  const goMore=k=>{window.scrollTo(0,0);({cars:()=>setTab("cars"),calls:()=>setShowCallLog(true),callList:()=>setShowCalls(true),log:()=>setTab("log"),sales:()=>setTab("sales"),team:()=>setTab("team"),dashboard:()=>setShowDash(true),inventory:()=>setShowInv(true),promos:()=>setShowPromos(true),add:()=>setShowAdd(true)})[k]();};
 
   return(
     <HomeContext.Provider value={{goHome,menu}}>
@@ -1366,7 +1372,7 @@ function CRM({onSignOut}){
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
       {(tab==="home"||tab==="accounts")&&<AccountsHeader/>}
 
-      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)}>
+      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)} onSales={()=>{setTab("sales");window.scrollTo(0,0);}} onCars={()=>{setTab("cars");window.scrollTo(0,0);}} onSearch={()=>{setFocusSearch(true);setTab("accounts");window.scrollTo(0,0);}}>
         {!hideNeglected&&<NeglectedAlert customers={customers} onSelectCustomer={c=>setSelected(c)} onDismiss={()=>setHideNeglected(true)}/>}
       </Home>}
 
@@ -1384,7 +1390,7 @@ function CRM({onSignOut}){
       {/* ── FILTERS ── */}
       <div style={{background:"#fff",borderBottom:"1px solid #e2e8f0",padding:"9px 24px"}}>
         <div style={{maxWidth:1440,margin:"0 auto",display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
-          <input placeholder="🔍  Search name, town, type, notes, acct#..." value={search} onChange={e=>setSearch(e.target.value)} style={{flex:"1 1 220px",...inp,outline:"none"}}/>
+          <input placeholder="🔍  Search name, town, type, notes, acct#..." value={search} onChange={e=>setSearch(e.target.value)} autoFocus={focusSearch} onBlur={()=>setFocusSearch(false)} style={{flex:"1 1 220px",...inp,outline:"none"}}/>
           <select value={townF}  onChange={e=>setTownF(e.target.value)}  style={sel}>{townsOf(customers).map(t=><option key={t}>{t}</option>)}</select>
           <select value={priF}   onChange={e=>setPriF(e.target.value)}   style={sel}><option value="All">All Priorities</option>{PRIORITIES.map(p=><option key={p}>{p}</option>)}</select>
           <select value={stsF}   onChange={e=>setStsF(e.target.value)}   style={sel}><option value="">All Statuses</option>{STATUSES.filter(Boolean).map(s=><option key={s}>{s}</option>)}</select>
@@ -1468,7 +1474,10 @@ function CRM({onSignOut}){
 
       {tab==="route"&&<RouteTab customers={customers} home={NAPA_STORE} noPin={NO_PIN} tiers={SPEND_TIERS} tierOf={getSpendTier} busy={starting} onStartVisit={startVisit} onOpenVisit={showVisit} onOpenCustomer={setSelected} onCustomerChange={syncC}/>}
       {tab==="tasks"&&<Tasks customers={customers}/>}
-      {tab==="team"&&<TeamBoard/>}
+      {tab==="team"&&<><Top title="Team board" onBack={()=>setTab("more")}/><TeamBoard/></>}
+      {tab==="more"&&<MoreScreen overdue={stats.overdue} go={goMore} onSignOut={onSignOut}/>}
+      {tab==="cars"&&<CarsScreen onBack={()=>setTab("more")}/>}
+      {tab==="sales"&&<><Top title="Sales and goals" onBack={()=>setTab("more")}/><SalesScreen onTeam={()=>setTab("team")}/></>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
       <BottomNav tab={tab} setTab={setTab}/>
 
@@ -1478,6 +1487,7 @@ function CRM({onSignOut}){
       {showInv    &&<InvDash     customers={customers} onUpdate={updC} onClose={()=>setShowInv(false)} onPrint={()=>{setShowInv(false);setShowPrint(true);}} onStartVisit={startVisit}/>}
       {showPrint  &&<InvPrintModal customers={customers}          onClose={()=>setShowPrint(false)}/>}
       {showDash   &&<Dashboard   customers={customers} onClose={()=>setShowDash(false)} onSelectCustomer={c=>{setSelected(c);}}/>}
+      {showCallLog&&<CallLog onClose={()=>setShowCallLog(false)}/>}
       {showCalls  &&<WeeklyCallList customers={customers} onClose={()=>setShowCalls(false)} onSelectCustomer={c=>{setSelected(c);}}/>}
       {showPromos &&<ActivePromotions onClose={()=>setShowPromos(false)}/>}
       {showBrief  &&<PreVisitBrief onStartVisit={startVisit} customer={showBrief} onClose={()=>setShowBrief(null)} onQuickLog={()=>{setShowQuickLog(showBrief);setShowBrief(null);}}/>}
@@ -1488,6 +1498,12 @@ function CRM({onSignOut}){
 }
 
 // ─── AUTH GATE ────────────────────────────────────────────────────────────────
+// Round button in the top corner: who is using the app. Tap for More.
+function MeBadge({ onClick }) {
+  const { me } = useTeam();
+  return <button onClick={onClick} aria-label="More" style={{ width: 40, height: 40, borderRadius: 20, border: "2px solid rgba(255,255,255,.7)", background: me ? NAPA_YELLOW : "rgba(255,255,255,.15)", color: NAPA_NAVY, fontWeight: 800, fontSize: 17, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{me ? me.name[0] : <span style={{ color: "#fff" }}>☰</span>}</button>;
+}
+
 export default function App(){
   const [session,setSession]=useState(undefined);
   useEffect(()=>{
