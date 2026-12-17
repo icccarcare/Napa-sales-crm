@@ -8,7 +8,7 @@ export default function CustomerCard({ c, days, status, spend, followUp, reorder
   const lastVisit = c.lastVisit ? `Last visit ${fmtDate(c.lastVisit)}` : "No visit logged";
   const address = c.fullAddress || c.address;
   return (
-    <div onClick={onOpen} style={{ display: "flex", flexDirection: "column", background: "#fff", borderRadius: 14, padding: 16, cursor: "pointer", border: `1px solid ${LINE}`, boxShadow: "0 1px 3px rgba(0,0,0,.08)" }}>
+    <div onClick={onOpen} style={{ display: "flex", flexDirection: "column", background: "#fff", borderRadius: 16, padding: 16, cursor: "pointer", border: 0, boxShadow: "0 1px 3px rgba(10,0,148,.14)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 800, fontSize: 17, color: "#111827", lineHeight: 1.25 }}>{c.name}</div>
