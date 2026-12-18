@@ -42,7 +42,7 @@ export default function VehicleScreen({ car, onClose }) {
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "#f2f4fa", zIndex: 60, overflowY: "auto" }}>
-      <div style={{ position: "sticky", top: 0, background: NAVY, color: "#fff", padding: "14px", zIndex: 2, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ position: "sticky", top: 0, background: NAVY, color: "#fff", padding: "calc(env(safe-area-inset-top) + 14px) 14px 14px", zIndex: 2, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ fontSize: 20, fontWeight: 800 }}>🚗 {car.nickname}</div>
         <button onClick={onClose} style={{ background: "#fff", color: NAVY, border: 0, borderRadius: 10, padding: "8px 14px", fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>Close</button>
       </div>
