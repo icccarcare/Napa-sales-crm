@@ -1276,6 +1276,8 @@ function CRM({onSignOut}){
   const [showCallLog,setShowCallLog] = useState(false);
   const [focusSearch,setFocusSearch] = useState(false);
   const [deliverFor,setDeliverFor]=useState(null);
+  // Tapping a delivery alert on the phone opens straight to the Deliveries list
+  useEffect(()=>{try{const q=new URLSearchParams(window.location.search);if(q.get("open")==="deliveries"){setTab("deliveries");window.history.replaceState(null,"",window.location.pathname);}}catch{/* ignore */}},[]);
   const cameFrom=useRef("home"); // where you were before opening More
   const wide=useWide();
   const {me}=useTeam();

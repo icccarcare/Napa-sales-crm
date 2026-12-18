@@ -3,8 +3,17 @@ import { supabase } from "./supabase";
 
 // Planned deliveries: customers a car is meant to drop parts at today.
 // A stop turns Done by itself when a car tracker logs a stop at that customer after it was added.
-const SEL = "id, customer_id, delivery_date, car, note, sort_order, done_at, created_at, customers(name, town, address, full_address, acct_num, phone, lat, lng)";
+const SEL = "id, customer_id, delivery_date, car, note, sort_order, done_at, created_at, invoice_no, invoice_at, customers(name, town, address, full_address, acct_num, phone, lat, lng)";
 const todayISO = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in the phone's own time zone
+// An invoice time saved as the store clock wrote it (no zone): show it as written
+export function invoiceText(s) {
+  if (!s) return "";
+  const d = new Date(String(s).replace(" ", "T") + "Z");
+  const t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+  const day = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return day === today ? `Invoiced ${t}` : `Invoiced ${day}, ${t}`;
+}
 export const CHANGED = "planned-deliveries-changed";
 const ping = () => window.dispatchEvent(new Event(CHANGED));
 
