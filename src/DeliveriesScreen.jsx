@@ -8,7 +8,7 @@ import { timeText } from "./useDeliveries";
 const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
 const GOLD_BTN = "linear-gradient(#ffd75e,#f5b800)";
 const STORE = { lat: 33.409, lng: -96.9415 }, NO_PIN = { lat: 33.3998, lng: -96.9601 };
-const CARS = ["Transit", "Escape", "Either"];
+const CARS = ["Transit", "Escape", "Walk", "Either"];
 
 export function GoButton({ r, size = 40 }) {
   return <a href={navLink(asPlace(r), getMapApp())} target="_blank" rel="noreferrer" style={{ flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, minWidth: 64, height: size, padding: "0 14px", borderRadius: 12, background: GOLD_BTN, boxShadow: "0 3px 0 #c9a200", color: NAVY, fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Icon name="navigate" size={18} />Go</a>;
@@ -53,7 +53,7 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer }) 
   const [pick, setPick] = useState(false);
   const [q, setQ] = useState("");
   const open = rows.filter((r) => !r.done_at), done = rows.filter((r) => r.done_at);
-  const shown = (list) => list.filter((r) => filter === "All" || r.car === filter || r.car === "Either");
+  const shown = (list) => list.filter((r) => filter === "All" || r.car === filter || (r.car === "Either" && filter !== "Walk"));
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return [];
@@ -84,7 +84,7 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer }) 
       <Top title="Deliveries" onBack={onBack} right={<span style={{ fontSize: 13, fontWeight: 800 }}>{today}</span>} />
       <div style={{ ...column, padding: 12, paddingBottom: 30, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 8 }}>
-          {["All", "Escape", "Transit"].map((f) => <button key={f} onClick={() => setFilter(f)} style={chip(filter === f)}>{f}{f === "All" ? ` ${rows.length}` : ` ${rows.filter((r) => r.car === f).length}`}</button>)}
+          {["All", "Escape", "Transit", "Walk"].map((f) => <button key={f} onClick={() => setFilter(f)} style={chip(filter === f)}>{f}{f === "All" ? ` ${rows.length}` : ` ${rows.filter((r) => r.car === f).length}`}</button>)}
         </div>
         {!ready && <div style={{ color: GRAY, padding: 14 }}>Loading…</div>}
         {ready && rows.length === 0 && <div style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: 18, color: GRAY, fontSize: 15, lineHeight: 1.45 }}>No deliveries planned yet. Tap <b>Add delivery</b> below, or open a customer and tap <b>Deliver</b>.</div>}
