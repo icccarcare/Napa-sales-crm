@@ -3,6 +3,7 @@ import useTeam from "./team";
 import useVehicles, { isMoving, atStore, seenText } from "./useVehicles";
 import VehicleScreen from "./VehicleScreen";
 import { NAVY, RED, YELLOW, GREEN, GRAY, column } from "./ui";
+import { supabase } from "./supabase";
 
 const row = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 60, padding: "10px 14px", background: "#fff", border: 0, borderTop: "1px solid #eef2f9", fontFamily: "inherit", cursor: "pointer", textAlign: "left" };
 
@@ -78,6 +79,53 @@ function InstallCard() {
   );
 }
 
+
+// Turns on phone alerts for new deliveries. On iPhone this only works from the Home Screen app.
+const b64ToBytes = (b64) => { const pad = "=".repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
+function AlertsCard() {
+  const [state, setState] = useState("checking"); // checking | unsupported | needs-install | off | on | blocked | busy | error
+  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { setState(ios && !standalone ? "needs-install" : "unsupported"); return; }
+    if (Notification.permission === "denied") { setState("blocked"); return; }
+    navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((sub) => setState(sub && Notification.permission === "granted" ? "on" : "off")).catch(() => setState("off"));
+  }, []);
+  const turnOn = async () => {
+    setState("busy");
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { setState(perm === "denied" ? "blocked" : "off"); return; }
+      const reg = await navigator.serviceWorker.ready;
+      const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/push-send`);
+      const { publicKey } = await r.json();
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) }));
+      const j = sub.toJSON();
+      const { error } = await supabase.from("push_subscriptions").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, who: navigator.userAgent.slice(0, 120) }, { onConflict: "endpoint" });
+      setState(error ? "error" : "on");
+    } catch { setState("error"); }
+  };
+  const turnOff = async () => {
+    try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } } catch { /* ignore */ }
+    setState("off");
+  };
+  const msg = {
+    checking: "", unsupported: "This phone or browser can't show alerts.",
+    "needs-install": "On iPhone, first add the app to your Home Screen (see Install above), then open it from the icon and come back here.",
+    blocked: "Alerts are blocked. Turn them on for NAPA CRM in your phone's Settings, then come back.",
+    error: "Something went wrong. Try again in a minute.",
+  }[state];
+  return (
+    <div style={{ background: "#fff", borderRadius: 14, border: "1.5px solid #dde5f4", marginTop: 14, padding: "12px 14px" }}>
+      <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>Delivery alerts</div>
+      <div style={{ fontSize: 13, color: GRAY, margin: "2px 0 10px" }}>Buzz this phone when a new delivery comes in from an emailed invoice.</div>
+      {msg && <div style={{ fontSize: 14, color: state === "error" || state === "blocked" ? RED : "#2a3550", marginBottom: 8, lineHeight: 1.4 }}>{msg}</div>}
+      {(state === "off" || state === "error" || state === "busy") && <button onClick={turnOn} disabled={state === "busy"} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: 0, background: "linear-gradient(#ffd75e,#f5b800)", boxShadow: "0 3px 0 #c9a200", color: NAVY, fontWeight: 800, fontSize: 16, fontFamily: "inherit", cursor: "pointer", opacity: state === "busy" ? 0.6 : 1 }}>{state === "busy" ? "Turning on…" : "Turn on alerts"}</button>}
+      {state === "on" && <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span style={{ flex: 1, color: "#0b6b32", fontWeight: 800, fontSize: 15 }}>Alerts are on for this phone</span><button onClick={turnOff} style={{ minHeight: 40, padding: "0 14px", borderRadius: 10, border: "2px solid #dde5f4", background: "#fff", color: NAVY, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}>Turn off</button></div>}
+    </div>
+  );
+}
+
 // "More": everything that isn't in the bottom bar, one tap away
 export default function MoreScreen({ overdue, go, onSignOut, onBack }) {
   const { me } = useTeam();
@@ -108,6 +156,7 @@ export default function MoreScreen({ overdue, go, onSignOut, onBack }) {
           ))}
         </div>
         <InstallCard />
+        <AlertsCard />
         {onSignOut && <button onClick={onSignOut} style={{ marginTop: 14, width: "100%", minHeight: 50, borderRadius: 12, border: "2px solid #dde5f4", background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>Sign out</button>}
         <div style={{ textAlign: "center", color: GRAY, fontSize: 13, marginTop: 14 }}>The bottom bar keeps what you use all day. Everything else lives here.</div>
       </div>

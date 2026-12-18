@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import usePlanned, { asPlace, addDelivery, setDone, removeDelivery, clearDone, saveOrder } from "./deliveriesDb";
+import usePlanned, { invoiceText, asPlace, addDelivery, setDone, removeDelivery, clearDone, saveOrder } from "./deliveriesDb";
 import { navLink, getMapApp, bestOrder } from "./RouteTab";
 import { Top } from "./MoreScreen";
 import { NAVY, YELLOW, GRAY, GREEN, RED, Icon, column } from "./ui";
@@ -70,7 +70,7 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer }) 
       <button onClick={() => setDone(r.id, !isDone)} aria-label={isDone ? "Mark not delivered" : "Mark delivered"} style={{ width: 34, height: 34, borderRadius: 17, border: 0, flex: "none", background: isDone ? GREEN : NAVY, color: "#fff", fontWeight: 800, fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>{isDone ? <Icon name="check" size={20} /> : i + 1}</button>
       <button onClick={() => onOpenCustomer?.(r.customer_id)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
         <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.2 }}>{r.customers?.name || "Customer"}</span>
-        <span style={{ display: "block", fontSize: 13, color: GRAY, marginTop: 1 }}>{[r.customers?.acct_num, r.customers?.town, r.car !== "Either" && r.car].filter(Boolean).join(" · ")}</span>
+        <span style={{ display: "block", fontSize: 13, color: GRAY, marginTop: 1 }}>{[r.customers?.acct_num, r.customers?.town, r.car !== "Either" && r.car, invoiceText(r.invoice_at)].filter(Boolean).join(" · ")}</span>
         {isDone ? <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 700, marginTop: 2 }}>Delivered {timeText(r.done_at)}{r.byCar ? " · caught by the car tracker" : ""}</span>
           : r.note && <span style={{ display: "block", fontSize: 14, color: "#2a3550", marginTop: 3 }}>{r.note}</span>}
       </button>
