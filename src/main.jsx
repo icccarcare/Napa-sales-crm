@@ -24,3 +24,8 @@ try { history.scrollRestoration = 'manual' } catch {}
 ReactDOM.createRoot(document.getElementById('root')).render(
   <ErrorBoundary><App /></ErrorBoundary>
 )
+
+// Lets the app be installed on a phone and open quickly
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
+}
