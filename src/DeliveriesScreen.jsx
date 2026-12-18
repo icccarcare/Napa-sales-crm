@@ -1,0 +1,112 @@
+import { useState, useMemo } from "react";
+import usePlanned, { asPlace, addDelivery, setDone, removeDelivery, clearDone, saveOrder } from "./deliveriesDb";
+import { navLink, getMapApp, bestOrder } from "./RouteTab";
+import { Top } from "./MoreScreen";
+import { NAVY, YELLOW, GRAY, GREEN, RED, Icon, column } from "./ui";
+import { timeText } from "./useDeliveries";
+
+const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
+const GOLD_BTN = "linear-gradient(#ffd75e,#f5b800)";
+const STORE = { lat: 33.409, lng: -96.9415 }, NO_PIN = { lat: 33.3998, lng: -96.9601 };
+const CARS = ["Transit", "Escape", "Either"];
+
+export function GoButton({ r, size = 40 }) {
+  return <a href={navLink(asPlace(r), getMapApp())} target="_blank" rel="noreferrer" style={{ flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, minWidth: 64, height: size, padding: "0 14px", borderRadius: 12, background: GOLD_BTN, boxShadow: "0 3px 0 #c9a200", color: NAVY, fontWeight: 800, fontSize: 15, textDecoration: "none" }}><Icon name="navigate" size={18} />Go</a>;
+}
+
+// The little sheet that asks which car and what to bring
+export function AddDeliverySheet({ customer, onClose, onAdded }) {
+  const [car, setCar] = useState("Either");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = async () => {
+    setBusy(true);
+    const e = await addDelivery({ customerId: customer.id, car, note: note.trim() });
+    setBusy(false);
+    if (e) { setErr("Could not save. Check your signal and try again."); return; }
+    onAdded?.();
+    onClose();
+  };
+  const chip = (on) => ({ minHeight: 44, padding: "0 18px", borderRadius: 22, border: on ? 0 : "1.5px solid #c8d3e8", background: on ? NAVY : "#fff", color: on ? "#fff" : NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" });
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(16,22,64,.45)", display: "flex", alignItems: "flex-end" }}>
+      <div role="dialog" aria-label="Add to deliveries" onClick={(e) => e.stopPropagation()} style={{ width: "100%", background: "#f3f6fb", borderRadius: "20px 20px 0 0", padding: "10px 16px calc(env(safe-area-inset-bottom) + 16px)", boxShadow: "0 -8px 30px rgba(0,0,0,.25)" }}>
+        <div style={{ width: 40, height: 4, borderRadius: 2, background: "#c8d3e8", margin: "0 auto 12px" }} />
+        <div style={{ fontSize: 19, fontWeight: 800, color: NAVY }}>Add to today's deliveries</div>
+        <div style={{ fontSize: 14, color: GRAY, margin: "2px 0 14px" }}>{customer.name}{customer.town ? ` · ${customer.town}` : ""}</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "#555f82", marginBottom: 6 }}>Which car</div>
+        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>{CARS.map((c) => <button key={c} onClick={() => setCar(c)} style={chip(car === c)}>{c}</button>)}</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "#555f82", marginBottom: 6 }}>What to bring (optional)</div>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Example: 2 air filters, 1 battery" style={{ width: "100%", boxSizing: "border-box", minHeight: 48, borderRadius: 12, border: "1.5px solid #c8d3e8", padding: "0 12px", fontSize: 16, fontFamily: "inherit", marginBottom: 14 }} />
+        {err && <div style={{ color: RED, fontWeight: 700, marginBottom: 8 }}>{err}</div>}
+        <button onClick={save} disabled={busy} style={{ width: "100%", minHeight: 52, borderRadius: 14, border: 0, background: GOLD_BTN, boxShadow: "0 3px 0 #c9a200", color: NAVY, fontWeight: 800, fontSize: 17, fontFamily: "inherit", cursor: "pointer", opacity: busy ? 0.6 : 1 }}>{busy ? "Adding…" : "Add to deliveries"}</button>
+      </div>
+    </div>
+  );
+}
+
+// More › Deliveries
+export default function DeliveriesScreen({ customers, onBack, onOpenCustomer }) {
+  const { rows, ready } = usePlanned();
+  const [filter, setFilter] = useState("All");
+  const [pick, setPick] = useState(false);
+  const [q, setQ] = useState("");
+  const open = rows.filter((r) => !r.done_at), done = rows.filter((r) => r.done_at);
+  const shown = (list) => list.filter((r) => filter === "All" || r.car === filter || r.car === "Either");
+  const matches = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return [];
+    return customers.filter((c) => (c.name || "").toLowerCase().includes(t) || String(c.acctNum || "").includes(t)).slice(0, 8);
+  }, [q, customers]);
+  const best = () => {
+    const places = open.map((r) => ({ ...asPlace(r), _id: r.id }));
+    const { order } = bestOrder(places, STORE, NO_PIN);
+    saveOrder([...order.map((p) => p._id), ...done.map((r) => r.id)]);
+  };
+  const today = new Date().toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const card = (r, i, isDone) => (
+    <div key={r.id} style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: "12px 12px", display: "flex", alignItems: "center", gap: 10, opacity: isDone ? 0.78 : 1, border: !isDone && i === 0 ? `2px solid ${YELLOW}` : "2px solid transparent" }}>
+      <button onClick={() => setDone(r.id, !isDone)} aria-label={isDone ? "Mark not delivered" : "Mark delivered"} style={{ width: 34, height: 34, borderRadius: 17, border: 0, flex: "none", background: isDone ? GREEN : NAVY, color: "#fff", fontWeight: 800, fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>{isDone ? <Icon name="check" size={20} /> : i + 1}</button>
+      <button onClick={() => onOpenCustomer?.(r.customer_id)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
+        <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.2 }}>{r.customers?.name || "Customer"}</span>
+        <span style={{ display: "block", fontSize: 13, color: GRAY, marginTop: 1 }}>{[r.customers?.acct_num, r.customers?.town, r.car !== "Either" && r.car].filter(Boolean).join(" · ")}</span>
+        {isDone ? <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 700, marginTop: 2 }}>Delivered {timeText(r.done_at)}{r.byCar ? " · caught by the car tracker" : ""}</span>
+          : r.note && <span style={{ display: "block", fontSize: 14, color: "#2a3550", marginTop: 3 }}>{r.note}</span>}
+      </button>
+      {isDone ? <button onClick={() => removeDelivery(r.id)} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 36, height: 36, cursor: "pointer" }}>×</button>
+        : <><GoButton r={r} /><button onClick={() => { if (window.confirm("Take this stop off the list?")) removeDelivery(r.id); }} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 30, height: 36, cursor: "pointer" }}>×</button></>}
+    </div>
+  );
+  const chip = (on) => ({ minHeight: 38, padding: "0 14px", borderRadius: 19, border: 0, background: on ? NAVY : "#e6e9f6", color: on ? "#fff" : NAVY, fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer" });
+  return (
+    <div>
+      <Top title="Deliveries" onBack={onBack} right={<span style={{ fontSize: 13, fontWeight: 800 }}>{today}</span>} />
+      <div style={{ ...column, padding: 12, paddingBottom: 30, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          {["All", "Escape", "Transit"].map((f) => <button key={f} onClick={() => setFilter(f)} style={chip(filter === f)}>{f}{f === "All" ? ` ${rows.length}` : ` ${rows.filter((r) => r.car === f).length}`}</button>)}
+        </div>
+        {!ready && <div style={{ color: GRAY, padding: 14 }}>Loading…</div>}
+        {ready && rows.length === 0 && <div style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: 18, color: GRAY, fontSize: 15, lineHeight: 1.45 }}>No deliveries planned yet. Tap <b>Add delivery</b> below, or open a customer and tap <b>Deliver</b>.</div>}
+        {shown(open).map((r, i) => card(r, i, false))}
+        {shown(done).length > 0 && <div style={{ fontSize: 13, fontWeight: 800, color: "#555f82", letterSpacing: ".06em", textTransform: "uppercase", marginTop: 6 }}>Delivered today</div>}
+        {shown(done).map((r, i) => card(r, i, true))}
+        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          <button onClick={best} disabled={open.length < 2} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer", opacity: open.length < 2 ? 0.45 : 1 }}>Best order</button>
+          <button onClick={() => setPick(true)} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: 0, background: GOLD_BTN, boxShadow: "0 3px 0 #c9a200", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>+ Add delivery</button>
+        </div>
+        {done.length > 0 && <button onClick={clearDone} style={{ background: "none", border: 0, color: GRAY, fontWeight: 700, fontSize: 14, fontFamily: "inherit", padding: 10, cursor: "pointer" }}>Clear delivered stops</button>}
+      </div>
+      {pick && !(typeof pick === "object") && (
+        <div onClick={() => setPick(false)} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(16,22,64,.45)", display: "flex", alignItems: "flex-end" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxHeight: "80%", overflowY: "auto", background: "#f3f6fb", borderRadius: "20px 20px 0 0", padding: "14px 16px calc(env(safe-area-inset-bottom) + 16px)" }}>
+            <div style={{ fontSize: 19, fontWeight: 800, color: NAVY, marginBottom: 10 }}>Who is it for?</div>
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer name or account number" style={{ width: "100%", boxSizing: "border-box", minHeight: 48, borderRadius: 12, border: "1.5px solid #c8d3e8", padding: "0 12px", fontSize: 16, fontFamily: "inherit" }} />
+            {matches.map((c) => <button key={c.id} onClick={() => setPick(c)} style={{ display: "block", width: "100%", textAlign: "left", background: "#fff", border: 0, borderRadius: 12, padding: "10px 12px", marginTop: 8, fontFamily: "inherit", cursor: "pointer", boxShadow: SHADOW }}><span style={{ fontWeight: 800, color: NAVY, fontSize: 16 }}>{c.name}</span><br /><span style={{ fontSize: 13, color: GRAY }}>{[c.acctNum, c.town].filter(Boolean).join(" · ")}</span></button>)}
+          </div>
+        </div>
+      )}
+      {pick && typeof pick === "object" && <AddDeliverySheet customer={pick} onClose={() => { setPick(false); setQ(""); }} />}
+    </div>
+  );
+}

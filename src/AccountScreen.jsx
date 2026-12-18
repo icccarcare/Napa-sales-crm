@@ -105,7 +105,7 @@ function Legend() {
 }
 
 // sections: [{icon,title,sub,node}] collapsible rows holding the existing panels
-export default function AccountScreen({ c, tier, status, spend, priBadge, mapLink, busy, visitDaysNode, sections, onBack, onVisit, onBrief, onLog, onEdit, onOpenShelf }) {
+export default function AccountScreen({ c, tier, status, spend, priBadge, mapLink, busy, visitDaysNode, sections, onBack, onVisit, onBrief, onLog, onEdit, onOpenShelf, onDeliver }) {
   const items = c.inventory || [];
   const low = items.filter((i) => i.currentStock < i.parLevel);
   const cats = useMemo(() => categorySummary(items), [items]);
@@ -128,6 +128,7 @@ export default function AccountScreen({ c, tier, status, spend, priBadge, mapLin
           <Action icon="visit" label={c.isStocking ? "Shelf Count" : "Visit"} primary onClick={onVisit} disabled={busy} />
           <Action icon="shelf" label="Brief" onClick={onBrief} />
         </div>
+        {onDeliver && <button onClick={onDeliver} style={{ minHeight: 48, borderRadius: 14, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><Icon name="truck" size={22} />Deliver today</button>}
 
         <SpendBanner c={c} tier={tier} />
 

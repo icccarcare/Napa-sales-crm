@@ -7,6 +7,8 @@ import { TaskRow } from "./Tasks";
 import Challenge from "./Challenge";
 import useVehicles, { seenText, isMoving, atStore } from "./useVehicles";
 import useDeliveries, { timeText } from "./useDeliveries";
+import usePlanned from "./deliveriesDb";
+import { GoButton } from "./DeliveriesScreen";
 import useCalls, { callDay } from "./useCalls";
 import CallLog from "./CallLog";
 import VehicleScreen from "./VehicleScreen";
@@ -82,6 +84,9 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
   const weather = useWeather();
   const cars = useVehicles();
   const drops = useDeliveries(null, 12);
+  const planned = usePlanned().rows;
+  const nextStop = planned.find((r) => !r.done_at);
+  const stopsLeft = planned.filter((r) => !r.done_at).length;
   const calls = useCalls(null, 200);
   const [carOpen, setCarOpen] = useState(null);
   const [showLog, setShowLog] = useState(false);
@@ -211,6 +216,14 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
           <button onClick={() => setCarOpen(c)} style={{ ...outBtn, flex: "none", minHeight: 42, padding: "0 10px", fontSize: 14 }}>Trips ›</button>
         </div>;
       })}
+      {nextStop && <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 10px", borderTop: "1px solid #e3e8f5" }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 12, fontWeight: 800, letterSpacing: ".06em", color: "#555f82" }}>NEXT STOP{nextStop.car !== "Either" ? ` · ${nextStop.car.toUpperCase()}` : ""} · {stopsLeft} LEFT</span>
+          <span style={{ display: "block", fontSize: 17, fontWeight: 800, color: NAVY, lineHeight: 1.2, marginTop: 2 }}>{nextStop.customers?.name || "Customer"}</span>
+          <span style={{ display: "block", fontSize: 13, color: "#555f82", marginTop: 1 }}>{[nextStop.customers?.town, nextStop.note].filter(Boolean).join(" · ")}</span>
+        </span>
+        <GoButton r={nextStop} size={44} />
+      </div>}
     </Shell>,
     calls.length > 0 && (() => {
       const day = new Date(calls[0].called_at).toDateString();

@@ -25,6 +25,7 @@ import Tasks from "./Tasks";
 import TeamBoard from "./TeamBoard";
 import { useRepNames } from "./team";
 import useDeliveries, { timeText, dayText, stayText } from "./useDeliveries";
+import DeliveriesScreen, { AddDeliverySheet } from "./DeliveriesScreen";
 import useCalls, { callTime, callDay, talkText } from "./useCalls";
 import printLogo from "./assets/printLogo";
 
@@ -1274,6 +1275,7 @@ function CRM({onSignOut}){
   const [showCalls,setShowCalls]   = useState(false);
   const [showCallLog,setShowCallLog] = useState(false);
   const [focusSearch,setFocusSearch] = useState(false);
+  const [deliverFor,setDeliverFor]=useState(null);
   const cameFrom=useRef("home"); // where you were before opening More
   const wide=useWide();
   const {me}=useTeam();
@@ -1377,11 +1379,11 @@ function CRM({onSignOut}){
   const navTo=k=>{
     if(k==="more"){
       if(tab==="more"){setTab(cameFrom.current||"home");return;}
-      cameFrom.current=["sales","cars","team","log"].includes(tab)?"home":tab;
+      cameFrom.current=["sales","cars","team","log","deliveries"].includes(tab)?"home":tab;
     }
     setTab(k);
   };
-  const goMore=k=>{window.scrollTo(0,0);({cars:()=>setTab("cars"),calls:()=>setShowCallLog(true),callList:()=>setShowCalls(true),log:()=>setTab("log"),sales:()=>setTab("sales"),team:()=>setTab("team"),dashboard:()=>setShowDash(true),inventory:()=>setShowInv(true),promos:()=>setShowPromos(true),add:()=>setShowAdd(true)})[k]();};
+  const goMore=k=>{window.scrollTo(0,0);({cars:()=>setTab("cars"),deliveries:()=>setTab("deliveries"),calls:()=>setShowCallLog(true),callList:()=>setShowCalls(true),log:()=>setTab("log"),sales:()=>setTab("sales"),team:()=>setTab("team"),dashboard:()=>setShowDash(true),inventory:()=>setShowInv(true),promos:()=>setShowPromos(true),add:()=>setShowAdd(true)})[k]();};
 
   return(
     <HomeContext.Provider value={{goHome,menu}}>
@@ -1501,6 +1503,8 @@ function CRM({onSignOut}){
       {tab==="more"&&<MoreScreen overdue={stats.overdue} go={goMore} onSignOut={onSignOut} onBack={goHome}/>}
       {tab==="notifications"&&<Notifications overdue={stats.overdue} neglected={neglectedList(customers).length} onBack={()=>setTab(cameFrom.current||"home")} go={k=>{if(k==="accounts"||k==="tasks"){setTab(k);window.scrollTo(0,0);}else goMore(k);}}/>}
       {tab==="cars"&&<CarsScreen onBack={()=>setTab("more")}/>}
+      {tab==="deliveries"&&<DeliveriesScreen customers={customers} onBack={()=>setTab("more")} onOpenCustomer={id=>{const c=customers.find(x=>x.id===id);if(c)setSelected(c);}}/>}
+      {deliverFor&&<AddDeliverySheet customer={deliverFor} onClose={()=>setDeliverFor(null)}/>}
       {tab==="sales"&&<><Top title="Sales and goals" onBack={()=>setTab("more")}/><SalesScreen onTeam={()=>setTab("team")}/></>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
       <BottomNav tab={tab} setTab={navTo}/>
@@ -1518,7 +1522,7 @@ function CRM({onSignOut}){
       </div>}
       {selected&&!wide&&!editing&&(()=>{const c=customers.find(x=>x.id===selected.id)||selected;return<AccountScreen c={c} tier={getSpendTier(c.monthlySpend)} status={c.status?<StsBadge s={c.status}/>:null} spend={<SpendBadge spend={c.monthlySpend}/>} priBadge={<PriBadge p={c.priority}/>}
         mapLink={mapsUrl(c.fullAddress||c.address||"")} busy={starting} visitDaysNode={<VisitDays customerId={c.id} compact/>}
-        onBack={()=>{setSelected(null);setShelfOpen(false);}} onEdit={()=>setEditing(true)} onVisit={()=>startVisit(c)} onBrief={()=>setShowBrief(c)} onLog={()=>setShowQuickLog(c)} onOpenShelf={()=>setShelfOpen(true)}
+        onDeliver={()=>setDeliverFor(c)} onBack={()=>{setSelected(null);setShelfOpen(false);}} onEdit={()=>setEditing(true)} onVisit={()=>startVisit(c)} onBrief={()=>setShowBrief(c)} onLog={()=>setShowQuickLog(c)} onOpenShelf={()=>setShelfOpen(true)}
         sections={[
           ...(c.notes?[{icon:"pencil",title:"Notes",sub:c.notes,node:<div style={{fontSize:15,whiteSpace:"pre-wrap"}}>{c.notes}</div>}]:[]),
           {icon:"clipboard",title:"Call log and visit notes",sub:`${(c.callLog||[]).length} entries`,node:<LiveFields key={"l"+c.id} c={c} onUpdate={updC} Panel={CallLogPanel}/>},
