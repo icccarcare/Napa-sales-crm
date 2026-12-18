@@ -16,6 +16,7 @@ const addressFor = (c) => (c.address && c.town ? `${c.address}, ${c.town}, TX` :
 // Which maps app the phone uses: remembered on this phone
 const getMapApp = () => { try { return localStorage.getItem("napa.mapApp") === "apple" ? "apple" : "google"; } catch { return "google"; } };
 const MAP_NAME = { google: "Google Maps", apple: "Apple Maps" };
+export { navLink, getMapApp, MAP_NAME, bestOrder };
 const navLink = (c, app = "google") => app === "apple"
   ? `https://maps.apple.com/?dirflg=d&daddr=${encodeURIComponent(destination(c))}`
   : `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(c))}`;
