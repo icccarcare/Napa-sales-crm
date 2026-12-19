@@ -4,6 +4,9 @@ import { navLink, getMapApp, bestOrder } from "./RouteTab";
 import { Top } from "./MoreScreen";
 import { NAVY, YELLOW, GRAY, GREEN, RED, Icon, column } from "./ui";
 import { timeText } from "./useDeliveries";
+import useTeam from "./team";
+import { statusOf, goOut, markDelivered, initials } from "./ticketsDb";
+import { Pill } from "./TicketScreen";
 
 const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
 const GOLD_BTN = "linear-gradient(#ffd75e,#f5b800)";
@@ -47,13 +50,18 @@ export function AddDeliverySheet({ customer, onClose, onAdded }) {
 }
 
 // More › Deliveries
-export default function DeliveriesScreen({ customers, onBack, onOpenCustomer }) {
+export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, onOpenTicket }) {
   const { rows, ready } = usePlanned();
+  const { me } = useTeam();
+  const who = me?.name || null;
   const [filter, setFilter] = useState("All");
+  const [stFilter, setStFilter] = useState("All");
   const [pick, setPick] = useState(false);
   const [q, setQ] = useState("");
   const open = rows.filter((r) => !r.done_at), done = rows.filter((r) => r.done_at);
-  const shown = (list) => list.filter((r) => filter === "All" || r.car === filter || (r.car === "Either" && filter !== "Walk"));
+  const stOk = (r) => stFilter === "All" || (stFilter === "Done" ? !!r.done_at : statusOf(r) === stFilter.toLowerCase());
+  const shown = (list) => list.filter((r) => stOk(r) && (filter === "All" || r.car === filter || (r.car === "Either" && filter !== "Walk")));
+  const count = (k) => rows.filter((r) => (k === "Done" ? !!r.done_at : statusOf(r) === k.toLowerCase())).length;
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return [];
@@ -65,24 +73,48 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer }) 
     saveOrder([...order.map((p) => p._id), ...done.map((r) => r.id)]);
   };
   const today = new Date().toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-  const card = (r, i, isDone) => (
-    <div key={r.id} style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: "12px 12px", display: "flex", alignItems: "center", gap: 10, opacity: isDone ? 0.78 : 1, border: !isDone && i === 0 ? `2px solid ${YELLOW}` : "2px solid transparent" }}>
-      <button onClick={() => setDone(r.id, !isDone)} aria-label={isDone ? "Mark not delivered" : "Mark delivered"} style={{ width: 34, height: 34, borderRadius: 17, border: 0, flex: "none", background: isDone ? GREEN : NAVY, color: "#fff", fontWeight: 800, fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>{isDone ? <Icon name="check" size={20} /> : i + 1}</button>
-      <button onClick={() => onOpenCustomer?.(r.customer_id)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
-        <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.2 }}>{r.customers?.name || "Customer"}</span>
-        <span style={{ display: "block", fontSize: 13, color: GRAY, marginTop: 1 }}>{[r.customers?.acct_num, r.customers?.town, r.car !== "Either" && r.car, invoiceText(r.invoice_at)].filter(Boolean).join(" · ")}</span>
-        {isDone ? <span style={{ display: "block", fontSize: 13, color: "#0b6b32", fontWeight: 700, marginTop: 2 }}>Delivered {timeText(r.done_at)}{r.byCar ? " · caught by the car tracker" : ""}</span>
-          : r.note && <span style={{ display: "block", fontSize: 14, color: "#2a3550", marginTop: 3 }}>{r.note}</span>}
-      </button>
-      {isDone ? <button onClick={() => removeDelivery(r.id)} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 36, height: 36, cursor: "pointer" }}>×</button>
-        : <><GoButton r={r} /><button onClick={() => { if (window.confirm("Take this stop off the list?")) removeDelivery(r.id); }} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 30, height: 36, cursor: "pointer" }}>×</button></>}
-    </div>
-  );
+  const partsLine = (r) => {
+    const its = r.items || [];
+    if (!its.length) return null;
+    const first = its.slice(0, 2).map((it) => `${it.part || it.desc} ×${it.qty}`).join(" · ");
+    return its.length > 2 ? `${first} · +${its.length - 2} more` : first;
+  };
+  const card = (r, i, isDone) => {
+    const st = statusOf(r);
+    const prog = r.progress || { total: 0, checked: 0 };
+    const detail = isDone ? `Delivered ${timeText(r.done_at)}${r.delivered_by ? ` · ${initials(r.delivered_by)}` : ""}${r.byCar ? " · caught by the car tracker" : ""}`
+      : st === "out" ? `Left ${timeText(r.out_at)}${r.carSeen ? " · car stopped here, confirm it" : ""}`
+      : st === "ready" ? `Ready ${timeText(r.ready_at)} · waiting for a driver`
+      : prog.total ? `${prog.checked} of ${prog.total} lines checked${r.pick_started_by ? ` · ${initials(r.pick_started_by)}` : ""}` : (r.items?.length ? `${r.items.length} line${r.items.length === 1 ? "" : "s"} · tap to pick` : r.note || "Tap to open");
+    const small = { flex: "none", minHeight: 44, padding: "0 16px", borderRadius: 12, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" };
+    const action = isDone ? <button onClick={() => onOpenTicket?.(r.id)} aria-label="Open ticket" style={{ ...small, minWidth: 44, padding: 0, border: 0, background: "#d7f2e1", color: "#0b5a30" }}><Icon name="check" size={22} /></button>
+      : st === "ready" ? <a href={navLink(asPlace(r), getMapApp())} target="_blank" rel="noreferrer" onClick={() => goOut(r.id, who, r.car === "Either" ? null : r.car)} style={{ ...small, display: "inline-flex", alignItems: "center", background: GOLD_BTN, boxShadow: "0 3px 0 #c9a200", color: NAVY, textDecoration: "none" }}>Go</a>
+      : st === "out" ? <button onClick={() => markDelivered(r.id, who)} style={{ ...small, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY }}>Delivered</button>
+      : <button onClick={() => onOpenTicket?.(r.id)} style={{ ...small, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY }}>Open</button>;
+    const pct = prog.total ? Math.round((prog.checked / prog.total) * 100) : 0;
+    return (
+      <div key={r.id} style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: "12px 12px", display: "flex", alignItems: "center", gap: 10, opacity: isDone ? 0.85 : 1, border: !isDone && i === 0 ? `2px solid ${YELLOW}` : "2px solid transparent" }}>
+        <button onClick={() => onOpenTicket?.(r.id)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
+          <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}><span style={{ fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.customers?.name || "Customer"}</span><Pill status={st} /></span>
+          <span style={{ display: "block", fontSize: 13, color: GRAY, marginTop: 1 }}>{[r.customers?.acct_num, r.car !== "Either" && r.car, r.invoice_no && `Inv ${r.invoice_no}`, invoiceText(r.invoice_at)].filter(Boolean).join(" · ")}</span>
+          <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: isDone ? "#0b6b32" : "#2a3550", marginTop: 2 }}>{detail}</span>
+          {partsLine(r) && <span style={{ display: "block", fontSize: 12, fontWeight: 800, color: NAVY, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{partsLine(r)}</span>}
+          {st === "picking" && prog.total > 0 && <span style={{ display: "block", height: 6, borderRadius: 3, background: "#f0e2c4", marginTop: 7, overflow: "hidden" }}><span style={{ display: "block", width: `${pct}%`, height: 6, background: "#d98a00" }} /></span>}
+        </button>
+        {action}
+        {!isDone && st === "new" && <button onClick={() => { if (window.confirm("Take this stop off the list?")) removeDelivery(r.id); }} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 28, height: 36, cursor: "pointer" }}>×</button>}
+        {isDone && <button onClick={() => removeDelivery(r.id)} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 28, height: 36, cursor: "pointer" }}>×</button>}
+      </div>
+    );
+  };
   const chip = (on) => ({ minHeight: 38, padding: "0 14px", borderRadius: 19, border: 0, background: on ? NAVY : "#e6e9f6", color: on ? "#fff" : NAVY, fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer" });
   return (
     <div>
       <Top title="Deliveries" onBack={onBack} right={<span style={{ fontSize: 13, fontWeight: 800 }}>{today}</span>} />
       <div style={{ ...column, padding: 12, paddingBottom: 30, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", gap: 6, overflowX: "auto" }}>
+          {["All", "Picking", "Ready", "Out", "Done"].map((f) => <button key={f} onClick={() => setStFilter(f)} style={{ ...chip(stFilter === f), flex: "none" }}>{f}{f === "All" ? ` ${rows.length}` : ` ${count(f)}`}</button>)}
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           {["All", "Escape", "Transit", "Walk"].map((f) => <button key={f} onClick={() => setFilter(f)} style={chip(filter === f)}>{f}{f === "All" ? ` ${rows.length}` : ` ${rows.filter((r) => r.car === f).length}`}</button>)}
         </div>
