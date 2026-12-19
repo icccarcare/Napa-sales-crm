@@ -8,6 +8,7 @@ import Challenge from "./Challenge";
 import useVehicles, { seenText, isMoving, atStore } from "./useVehicles";
 import useDeliveries, { timeText } from "./useDeliveries";
 import usePlanned from "./deliveriesDb";
+import { statusOf } from "./ticketsDb";
 import { GoButton } from "./DeliveriesScreen";
 import useCalls, { callDay } from "./useCalls";
 import CallLog from "./CallLog";
@@ -78,7 +79,7 @@ function useStops(today) {
   return stops;
 }
 
-export default function Home({ overdue, neglected, neglectedList, onOpenCustomer, onRoute, onCalls, onTasks, onTeam, onSearch }) {
+export default function Home({ overdue, neglected, neglectedList, onOpenCustomer, onRoute, onCalls, onTasks, onTeam, onSearch, onDeliveries }) {
   useEffect(() => { window.scrollTo(0, 0); }, []); // always start at the top
   const { members, me, pick } = useTeam();
   const weather = useWeather();
@@ -126,12 +127,22 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
   const t0 = isoDate();
   const mine = me ? tasks.filter((t) => !t.done && t.assigned_to === me.id && t.due_date && t.due_date <= t0).sort((a, b) => a.due_date.localeCompare(b.due_date)) : null;
 
-  const tileIcons = ["truck", "phone", "people", "tag"];
+  // Deliveries: count the open tickets and say what state they are in
+  const openDeliveries = planned.filter((r) => !r.done_at);
+  const byStatus = { new: 0, picking: 0, ready: 0, out: 0 };
+  openDeliveries.forEach((r) => { byStatus[statusOf(r)]++; });
+  const needsPerson = byStatus.new + byStatus.ready > 0;
+  const deliverySub = openDeliveries.length
+    ? ["new", "picking", "ready", "out"].filter((k) => byStatus[k]).map((k) => `${byStatus[k]} ${k}`).join(" · ")
+    : "all caught up";
+  const challengeRunning = d?.challenge && d.challenge.ends >= today && challengeLeft != null;
+  const tileIcons = ["truck", "clipboard", "people", "phone", "tag"];
   const tiles = [
     ["Route stops today", stops ? `${stops.done}/${stops.total}` : "—", "done", onRoute, NAVY],
-    ["Overdue follow-ups", overdue, "tap for call list", onCalls, overdue > 0 ? RED : NAVY],
+    ["Deliveries", openDeliveries.length, deliverySub, onDeliveries, openDeliveries.length === 0 ? GREEN : needsPerson ? "#7a4a00" : NAVY],
     ["Not contacted 60+ days", neglected, "to reach out to", null, NAVY],
-    ["Challenge items left", challengeLeft == null ? "—" : challengeLeft, challengeLeft == null ? "no challenge running" : "sell-out items", challengeLeft == null ? null : () => chalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), NAVY],
+    ["Overdue follow-ups", overdue, "tap for call list", onCalls, overdue > 0 ? RED : NAVY],
+    ...(challengeRunning ? [["Challenge items left", challengeLeft, "sell-out items", () => chalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), NAVY]] : []),
   ];
 
   // Swipeable status cards under the greeting: hello, cars, calls, quiet customers
@@ -290,8 +301,9 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
       <Section title={me ? `Hi ${me.name}, here's what needs you` : "Here's what needs you"}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
           {tiles.map(([t, v, s, go, c], k) => (
-            <button key={t} onClick={go || undefined} style={{ ...card, padding: "14px 12px 14px 14px", textAlign: "left", border: 0, position: "relative", overflow: "hidden", fontFamily: "inherit", cursor: go ? "pointer" : "default", display: "flex", gap: 10, alignItems: "flex-start" }}>
-              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, background: "linear-gradient(#ffd75e,#f5b800)" }} />
+            <button key={t} onClick={go || undefined} style={{ ...card, padding: "14px 12px 14px 14px", textAlign: "left", border: 0, position: "relative", overflow: "hidden", fontFamily: "inherit", cursor: go ? "pointer" : "default", display: "flex", gap: 10, alignItems: "flex-start", ...(t === "Deliveries" && needsPerson ? { background: "#fff8e0" } : null), ...(k === 4 ? { gridColumn: "1 / -1" } : null) }}>
+              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, background: t === "Deliveries" && needsPerson ? "linear-gradient(#f0a53a,#d98a00)" : "linear-gradient(#ffd75e,#f5b800)" }} />
+              {t === "Deliveries" && needsPerson && <span aria-label="Needs attention" style={{ position: "absolute", top: 10, right: 10, width: 14, height: 14, borderRadius: 7, background: "#cc0000", border: "2px solid #fff" }} />}
               <span style={{ color: NAVY, display: "flex", marginTop: 2, marginLeft: 4, flex: "none" }}><Icon name={tileIcons[k]} size={30} /></span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ ...label, display: "block", color: "#101640", lineHeight: 1.2 }}>{t}</span>
