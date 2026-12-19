@@ -131,6 +131,7 @@ export default function MoreScreen({ overdue, go, onSignOut, onBack }) {
   const { me } = useTeam();
   const items = [
     ["Deliveries", "Today's stops, with Go buttons", () => go("deliveries")],
+    ["Delivery report", "Times, parts, shorts and who did what", () => go("deliveryReport")],
     ["Delivery cars", "Live map, trips, fuel and engine", () => go("cars")],
     ["Phone calls", "Every call, who it was, add unknowns", () => go("calls")],
     ["Call list", "Customers to follow up with", () => go("callList"), overdue],

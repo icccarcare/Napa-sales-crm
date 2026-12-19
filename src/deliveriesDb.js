@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 
 // Planned deliveries: customers a car is meant to drop parts at today.
 // A stop turns Done by itself when a car tracker logs a stop at that customer after it was added.
-const SEL = "id, customer_id, delivery_date, car, note, sort_order, done_at, created_at, invoice_no, invoice_at, customers(name, town, address, full_address, acct_num, phone, lat, lng)";
+const SEL = "id, customer_id, delivery_date, car, note, sort_order, done_at, created_at, invoice_no, invoice_at, pick_started_at, pick_started_by, ready_at, ready_by, out_at, out_by, delivered_by, delivered_how, customers(name, town, address, full_address, acct_num, phone, lat, lng)";
 const todayISO = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in the phone's own time zone
 // An invoice time saved as the store clock wrote it (no zone): show it as written
 export function invoiceText(s) {
@@ -32,13 +32,22 @@ export default function usePlanned() {
     ]);
     if (p.error || !p.data) { setReady(true); return; }
     const stops = t.data || [];
+    const ids = p.data.map((r) => r.id);
+    const [inv, ln] = ids.length ? await Promise.all([
+      supabase.from("delivery_invoices").select("delivery_id, items").in("delivery_id", ids),
+      supabase.from("delivery_lines").select("delivery_id, status").in("delivery_id", ids),
+    ]) : [{ data: [] }, { data: [] }];
+    const itemsOf = {}; (inv.data || []).forEach((x) => { itemsOf[x.delivery_id] = x.items || []; });
+    const progress = {}; (ln.data || []).forEach((x) => { const g = (progress[x.delivery_id] ||= { total: 0, checked: 0 }); g.total++; if (x.status !== "todo") g.checked++; });
     const out = p.data.map((r) => {
-      let doneAt = r.done_at, byCar = false;
-      if (!doneAt) {
-        const hit = stops.find((s) => s.customer_id === r.customer_id && new Date(s.arrived_at) >= new Date(r.created_at));
-        if (hit) { doneAt = hit.arrived_at; byCar = true; supabase.from("planned_deliveries").update({ done_at: hit.arrived_at }).eq("id", r.id).then(() => {}); }
+      let doneAt = r.done_at, byCar = false, carSeen = null;
+      const hit = !doneAt && stops.find((s) => s.customer_id === r.customer_id && new Date(s.arrived_at) >= new Date(r.out_at || r.created_at));
+      if (hit) {
+        // Tickets that use Go only get a "looks delivered, confirm?" hint. Older stops without Go still finish by themselves.
+        if (r.out_at) carSeen = hit.arrived_at;
+        else if (!r.pick_started_at && !r.ready_at) { doneAt = hit.arrived_at; byCar = true; supabase.from("planned_deliveries").update({ done_at: hit.arrived_at, delivered_how: "bouncie" }).eq("id", r.id).then(() => {}); }
       }
-      return { ...r, done_at: doneAt, byCar };
+      return { ...r, done_at: doneAt, byCar, carSeen, items: itemsOf[r.id] || [], progress: progress[r.id] || { total: (itemsOf[r.id] || []).length, checked: 0 } };
     });
     setRows(out); setReady(true);
   }, []);

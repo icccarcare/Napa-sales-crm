@@ -142,7 +142,7 @@ export function Icon({ name, size = 24 }) {
 
 export function BottomNav({ tab, setTab }) {
   // Screens opened from More still light up the More button
-  const active = ["sales", "cars", "team", "log", "more"].includes(tab) ? "more" : tab;
+  const active = ["sales", "cars", "team", "log", "deliveries", "ticket", "deliveryReport", "more"].includes(tab) ? "more" : tab;
   return (
     <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 60, background: "#fff", borderTop: `1px solid ${LINE}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div style={{ ...column, display: "flex" }}>
