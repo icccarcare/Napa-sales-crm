@@ -126,7 +126,7 @@ export default function TicketScreen({ id, onBack, onOpenCustomer }) {
           <div style={{ ...card, paddingBottom: 6 }}>
             <Step state="done" title="Invoiced" time={storeClock(row.invoice_at)} sub={row.invoice_no ? `Inv ${row.invoice_no}${d.invoice?.total != null ? ` · $${Number(d.invoice.total).toFixed(2)}` : ""}` : null} />
             <Step state="done" title="Ready for delivery" time={fmtTime(row.ready_at)} sub={[pickMin != null && `${mins(pickMin)} to pick`, row.ready_by && `by ${initials(row.ready_by)}`].filter(Boolean).join(" · ")} />
-            <Step state={row.out_at ? "done" : "now"} title="Out for delivery" time={row.out_at ? fmtTime(row.out_at) : "Next"} sub={row.out_at ? [row.car !== "Either" && row.car, row.out_by && `tapped Go, ${initials(row.out_by)}`].filter(Boolean).join(" · ") : "Tap Go when it leaves"} />
+            <Step state={row.out_at ? "done" : "now"} title="Out for delivery" time={row.out_at ? fmtTime(row.out_at) : "Next"} sub={row.out_at ? [row.car !== "Either" && row.car, row.out_by && `tapped Go, ${initials(row.out_by)}`].filter(Boolean).join(" · ") : (row.car === "Walk" ? "Tap Walking it over when it leaves" : "Tap Go when it leaves")} />
             <Step state={row.done_at ? "done" : "later"} title="Delivered" time={row.done_at ? fmtTime(row.done_at) : ""} sub={row.done_at ? [row.delivered_by && `tapped by ${initials(row.delivered_by)}`, row.delivered_how === "bouncie" && "car stop matched"].filter(Boolean).join(" · ") : "Tap Delivered at the customer"} />
           </div>
         </>}
@@ -161,15 +161,17 @@ export default function TicketScreen({ id, onBack, onOpenCustomer }) {
             {!canReady && total > 0 && <div style={{ fontSize: 12, color: GRAY, textAlign: "center" }}>{total - checked} line{total - checked === 1 ? "" : "s"} left to check. A short line counts once you add a note.</div>}
           </>}
           {status === "ready" && <>
-            <a href={navHref} target="_blank" rel="noreferrer" onClick={() => goOut(row.id, who, row.car === "Either" ? null : row.car).then(reload)} style={bigBtn(true)}><Icon name="navigate" size={22} />Go · Open in Maps</a>
+            {row.car === "Walk"
+              ? <button disabled={busy} onClick={() => act(() => goOut(row.id, who, "Walk"))} style={bigBtn(true)}>Walking it over</button>
+              : <a href={navHref} target="_blank" rel="noreferrer" onClick={() => goOut(row.id, who, row.car === "Either" ? null : row.car).then(reload)} style={bigBtn(true)}><Icon name="navigate" size={22} />Go · Open in Maps</a>}
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <button onClick={() => act(() => undoReady(row.id))} style={outBtn}>Back to picking</button>
-              <div style={{ flex: 1, textAlign: "center", fontSize: 13, fontWeight: 700, color: GRAY }}>Delivered unlocks after Go</div>
+              <div style={{ flex: 1, textAlign: "center", fontSize: 13, fontWeight: 700, color: GRAY }}>Delivered unlocks after {row.car === "Walk" ? "you tap Walking it over" : "Go"}</div>
             </div>
           </>}
           {status === "out" && <>
             <button disabled={busy} onClick={() => act(() => markDelivered(row.id, who))} style={bigBtn(true)}><Icon name="check" size={22} />Delivered</button>
-            <a href={navHref} target="_blank" rel="noreferrer" style={{ ...outBtn, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>Open in Maps again</a>
+            {row.car !== "Walk" && <a href={navHref} target="_blank" rel="noreferrer" style={{ ...outBtn, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>Open in Maps again</a>}
           </>}
           {status === "delivered" && <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => act(() => undoDelivered(row.id))} style={outBtn}>Undo delivered</button>
