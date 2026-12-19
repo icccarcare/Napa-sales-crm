@@ -1397,7 +1397,7 @@ function CRM({onSignOut}){
       {dbError&&<div style={{background:NAPA_RED,color:"#fff",padding:"8px 14px",fontSize:13,display:"flex",justifyContent:"space-between",gap:12}}><span>{dbError}</span><button onClick={()=>setDbError("")} style={{background:"transparent",border:0,color:"#fff",cursor:"pointer",fontWeight:700}}>✕</button></div>}
       {(tab==="home"||tab==="accounts")&&<AccountsHeader/>}
 
-      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} neglectedList={hideNeglected?[]:neglectedList(customers)} onOpenCustomer={c=>setSelected(c)} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)} onSearch={()=>{setFocusSearch(true);setTab("accounts");window.scrollTo(0,0);}}/>}
+      {tab==="home"&&<Home overdue={stats.overdue} neglected={neglectedList(customers).length} neglectedList={hideNeglected?[]:neglectedList(customers)} onOpenCustomer={c=>setSelected(c)} onTasks={()=>{setTab("tasks");window.scrollTo(0,0);}} onTeam={()=>{setTab("team");window.scrollTo(0,0);}} onRoute={()=>{setTab("route");window.scrollTo(0,0);}} onCalls={()=>setShowCalls(true)} onDeliveries={()=>{setTab("deliveries");window.scrollTo(0,0);}} onSearch={()=>{setFocusSearch(true);setTab("accounts");window.scrollTo(0,0);}}/>}
 
       {tab==="accounts"&&!wide&&<AccountsPhone list={filtered} chip={activeTab} setChip={setActiveTab}
         counts={{all:customers.length,needs:needsIds.size,mine:me?customers.filter(c=>c.repName===me.name).length:0,stocking:stats.stocking}} showMine={!!me&&customers.some(c=>c.repName===me.name)}
