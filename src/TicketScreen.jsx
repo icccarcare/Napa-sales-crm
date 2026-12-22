@@ -157,7 +157,7 @@ export default function TicketScreen({ id, onBack, onOpenCustomer }) {
       <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 58px)", zIndex: 30, background: "#fff", borderTop: "1px solid #dde3f2", padding: "10px 12px 12px" }}>
         <div style={{ ...column, display: "flex", flexDirection: "column", gap: 8 }}>
           {(status === "new" || status === "picking") && <>
-            <button disabled={!canReady || busy} onClick={() => act(() => markReady(row.id, who))} style={bigBtn(canReady && !busy)}>{canReady ? "Mark ready for delivery" : "Check every line to continue"}</button>
+            <button disabled={!canReady || busy} onClick={async () => { setBusy(true); const e = await markReady(row.id, who); if (e) { setBusy(false); window.alert("Could not mark it ready. Check your signal and try again."); return; } onBack?.(); }} style={bigBtn(canReady && !busy)}>{canReady ? "Mark ready for delivery" : "Check every line to continue"}</button>
             {!canReady && total > 0 && <div style={{ fontSize: 12, color: GRAY, textAlign: "center" }}>{total - checked} line{total - checked === 1 ? "" : "s"} left to check. A short line counts once you add a note.</div>}
           </>}
           {status === "ready" && <>
