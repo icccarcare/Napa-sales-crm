@@ -135,6 +135,12 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
   const deliverySub = openDeliveries.length
     ? ["new", "picking", "ready", "out"].filter((k) => byStatus[k]).map((k) => `${byStatus[k]} ${k}`).join(" · ")
     : "all caught up";
+  // Banner: orders are ready and no driver has left yet. After 5 minutes it turns red.
+  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  const readyOrders = openDeliveries.filter((r) => statusOf(r) === "ready" && new Date(r.ready_at) >= dayStart);
+  const waitMins = readyOrders.length ? Math.max(0, Math.floor((Date.now() - Math.min(...readyOrders.map((r) => new Date(r.ready_at).getTime()))) / 60000)) : 0;
+  const lateBanner = waitMins >= 5;
+  const readyNames = [...new Set(readyOrders.map((r) => r.customers?.name).filter(Boolean))];
   const challengeRunning = d?.challenge && d.challenge.ends >= today && challengeLeft != null;
   const tileIcons = ["truck", "clipboard", "people", "phone", "tag"];
   const tiles = [
@@ -298,6 +304,18 @@ export default function Home({ overdue, neglected, neglectedList, onOpenCustomer
         {slides.map((x, i) => <span key={x.key} style={{ width: i === slide ? 18 : 7, height: 7, borderRadius: 4, background: i === slide ? NAVY : "#c8d3e8", transition: "width .15s" }} />)}
       </div>}
 
+      {readyOrders.length > 0 && (
+        <div style={{ margin: "12px 0 0" }}>
+          <button onClick={onDeliveries} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", boxSizing: "border-box", textAlign: "left", border: 0, borderRadius: 16, borderLeft: `6px solid ${lateBanner ? "#cc0000" : "#d98a00"}`, background: lateBanner ? "#ffe9e6" : "#fff8e0", boxShadow: "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)", padding: "12px 12px 12px 14px", fontFamily: "inherit", cursor: "pointer", color: lateBanner ? "#8a1010" : "#7a4a00" }}>
+            <span style={{ flex: "none", width: 12, height: 12, borderRadius: 6, background: lateBanner ? "#cc0000" : "#d98a00" }} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 800 }}>{lateBanner ? `${readyOrders.length} ${readyOrders.length === 1 ? "delivery" : "deliveries"} waiting ${waitMins} min` : `${readyOrders.length} ${readyOrders.length === 1 ? "delivery" : "deliveries"} ready`}</span>
+              <span style={{ display: "block", fontSize: 12, fontWeight: 700, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{lateBanner ? "No driver yet · " : ""}{readyNames.join(" · ")}{lateBanner ? "" : ` · ready ${waitMins} min`}</span>
+            </span>
+            <span style={{ flex: "none", minHeight: 44, padding: "0 16px", borderRadius: 12, background: "linear-gradient(#ffd75e,#f5b800)", boxShadow: "0 2px 0 #c9a200", color: NAVY, fontSize: 14, fontWeight: 800, display: "inline-flex", alignItems: "center" }}>{lateBanner ? "Take them" : "Open"}</span>
+          </button>
+        </div>
+      )}
       <Section title={me ? `Hi ${me.name}, here's what needs you` : "Here's what needs you"}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
           {tiles.map(([t, v, s, go, c], k) => (

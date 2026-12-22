@@ -83,6 +83,7 @@ function InstallCard() {
 // Turns on phone alerts for new deliveries. On iPhone this only works from the Home Screen app.
 const b64ToBytes = (b64) => { const pad = "=".repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
 function AlertsCard() {
+  const { me } = useTeam();
   const [state, setState] = useState("checking"); // checking | unsupported | needs-install | off | on | blocked | busy | error
   const standalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -91,6 +92,11 @@ function AlertsCard() {
     if (Notification.permission === "denied") { setState("blocked"); return; }
     navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((sub) => setState(sub && Notification.permission === "granted" ? "on" : "off")).catch(() => setState("off"));
   }, []);
+  // Remember which person this phone belongs to, so drivers get the Ready alerts and the picker gets the picking reminder
+  useEffect(() => {
+    if (state !== "on" || !me?.name) return;
+    navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((sub) => { if (sub) supabase.from("push_subscriptions").update({ member: me.name }).eq("endpoint", sub.endpoint).then(() => {}); }).catch(() => {});
+  }, [state, me?.name]);
   const turnOn = async () => {
     setState("busy");
     try {
@@ -101,7 +107,7 @@ function AlertsCard() {
       const { publicKey } = await r.json();
       const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) }));
       const j = sub.toJSON();
-      const { error } = await supabase.from("push_subscriptions").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, who: navigator.userAgent.slice(0, 120) }, { onConflict: "endpoint" });
+      const { error } = await supabase.from("push_subscriptions").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, who: navigator.userAgent.slice(0, 120), member: me?.name || null }, { onConflict: "endpoint" });
       setState(error ? "error" : "on");
     } catch { setState("error"); }
   };
@@ -122,6 +128,32 @@ function AlertsCard() {
       {msg && <div style={{ fontSize: 14, color: state === "error" || state === "blocked" ? RED : "#2a3550", marginBottom: 8, lineHeight: 1.4 }}>{msg}</div>}
       {(state === "off" || state === "error" || state === "busy") && <button onClick={turnOn} disabled={state === "busy"} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: 0, background: "linear-gradient(#ffd75e,#f5b800)", boxShadow: "0 3px 0 #c9a200", color: NAVY, fontWeight: 800, fontSize: 16, fontFamily: "inherit", cursor: "pointer", opacity: state === "busy" ? 0.6 : 1 }}>{state === "busy" ? "Turning on…" : "Turn on alerts"}</button>}
       {state === "on" && <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span style={{ flex: 1, color: "#0b6b32", fontWeight: 800, fontSize: 15 }}>Alerts are on for this phone</span><button onClick={turnOff} style={{ minHeight: 40, padding: "0 14px", borderRadius: 10, border: "2px solid #dde5f4", background: "#fff", color: NAVY, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}>Turn off</button></div>}
+    </div>
+  );
+}
+
+// Who drives: they get the Ready alert right away. Everyone gets the 5 minute reminder.
+function DriversCard() {
+  const [people, setPeople] = useState([]);
+  useEffect(() => { supabase.from("team_members").select("id, name, drives").eq("active", true).order("sort_order").order("name").then(({ data }) => setPeople(data || [])); }, []);
+  const flip = async (p) => {
+    const next = !p.drives;
+    setPeople((l) => l.map((x) => (x.id === p.id ? { ...x, drives: next } : x)));
+    const { error } = await supabase.from("team_members").update({ drives: next }).eq("id", p.id);
+    if (error) setPeople((l) => l.map((x) => (x.id === p.id ? { ...x, drives: !next } : x)));
+  };
+  const tog = (on) => <span style={{ flex: "none", width: 48, height: 28, borderRadius: 14, background: on ? GREEN : "#c9d1ea", position: "relative", display: "inline-block" }}><span style={{ position: "absolute", top: 2, left: on ? 22 : 2, width: 24, height: 24, borderRadius: 12, background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} /></span>;
+  return (
+    <div style={{ background: "#fff", borderRadius: 14, border: "1.5px solid #dde5f4", marginTop: 14, padding: "12px 14px" }}>
+      <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>Who drives</div>
+      <div style={{ fontSize: 13, color: GRAY, margin: "2px 0 8px" }}>Drivers get a phone alert the moment an order is ready. Everyone gets one if no driver has taken it after 5 minutes. Whoever starts picking gets one if it takes over 8 minutes.</div>
+      {people.map((p) => (
+        <button key={p.id} onClick={() => flip(p)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", background: "none", border: 0, borderTop: "1px solid #e6eaf5", padding: "10px 0", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}>
+          <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: 15, fontWeight: 800, color: "#101640" }}>{p.name}</span><span style={{ display: "block", fontSize: 12, color: GRAY }}>{p.drives ? "Gets Ready alerts right away" : "Gets the 5 minute reminder only"}</span></span>
+          {tog(p.drives)}
+        </button>
+      ))}
+      <div style={{ fontSize: 12, color: GRAY, marginTop: 6 }}>Each person also needs to turn on alerts on their own phone, with their name picked on Home.</div>
     </div>
   );
 }
@@ -158,6 +190,7 @@ export default function MoreScreen({ overdue, go, onSignOut, onBack }) {
         </div>
         <InstallCard />
         <AlertsCard />
+        <DriversCard />
         {onSignOut && <button onClick={onSignOut} style={{ marginTop: 14, width: "100%", minHeight: 50, borderRadius: 12, border: "2px solid #dde5f4", background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>Sign out</button>}
         <div style={{ textAlign: "center", color: GRAY, fontSize: 13, marginTop: 14 }}>The bottom bar keeps what you use all day. Everything else lives here.</div>
       </div>
