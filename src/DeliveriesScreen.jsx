@@ -178,7 +178,7 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, on
         {done.length > 0 && <button onClick={clearDone} style={{ background: "none", border: 0, color: GRAY, fontWeight: 700, fontSize: 14, fontFamily: "inherit", padding: 10, cursor: "pointer" }}>Clear delivered stops</button>}
       </div>
       {sel !== null && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 64, zIndex: 20, background: "#fff", borderTop: "1px solid #dde3f2", padding: "10px 12px 12px" }}>
+        <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 58px)", zIndex: 30, background: "#fff", borderTop: "1px solid #dde3f2", padding: "10px 12px 12px" }}>
           <div style={{ maxWidth: 520, margin: "0 auto" }}>
             <button disabled={sel.length < 2} onClick={doCombine} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 52, borderRadius: 14, border: 0, fontFamily: "inherit", fontWeight: 800, fontSize: 17, background: sel.length < 2 ? "#dfe3f0" : GOLD_BTN, boxShadow: sel.length < 2 ? "none" : "0 3px 0 #c9a200", color: sel.length < 2 ? "#4a5272" : NAVY, cursor: sel.length < 2 ? "default" : "pointer" }}>{sel.length < 2 ? "Tap 2 or more orders" : `Combine ${sel.length} orders into one trip`}</button>
             <div style={{ fontSize: 12, color: GRAY, textAlign: "center", marginTop: 6 }}>Each order keeps its own invoice and checklist.</div>
