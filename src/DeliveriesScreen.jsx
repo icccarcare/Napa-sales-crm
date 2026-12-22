@@ -159,7 +159,7 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, on
       <Top title="Deliveries" onBack={sel !== null ? () => setSel(null) : onBack} right={sel !== null ? <button onClick={() => setSel(null)} style={{ background: "none", border: 0, color: "#fff", fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>Cancel</button> : <span style={{ fontSize: 13, fontWeight: 800 }}>{today}</span>} />
       <div style={{ ...column, padding: 12, paddingBottom: 30, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 6, overflowX: "auto" }}>
-          {["All", "Picking", "Ready", "Out", "Done"].map((f) => <button key={f} onClick={() => setStFilter(f)} style={{ ...chip(stFilter === f), flex: "none" }}>{f}{f === "All" ? ` ${rows.length}` : ` ${count(f)}`}</button>)}
+          {["All", "New", "Picking", "Ready", "Out", "Done"].map((f) => <button key={f} onClick={() => setStFilter(f)} style={{ ...chip(stFilter === f), flex: "none" }}>{f}{f === "All" ? ` ${rows.length}` : ` ${count(f)}`}</button>)}
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           {["All", "Escape", "Transit", "Walk"].map((f) => <button key={f} onClick={() => setFilter(f)} style={chip(filter === f)}>{f}{f === "All" ? ` ${rows.length}` : ` ${rows.filter((r) => r.car === f).length}`}</button>)}
