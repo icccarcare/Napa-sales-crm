@@ -104,7 +104,7 @@ export default function TripScreen({ tripId, onBack, onOpenTicket }) {
   return (
     <div>
       <Top title="Trip" onBack={onBack} right={<Pill status={tripStatus} />} />
-      <div style={{ ...column, padding: 12, paddingBottom: 150, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ ...column, padding: 12, paddingBottom: 130, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ fontSize: 18, fontWeight: 800, color: NAVY, padding: "0 2px" }}>{tripTitle(mine)}</div>
         <div style={{ fontSize: 13, fontWeight: 700, color: GRAY, padding: "0 2px", marginTop: -6 }}>{open.length} of {mine.length} order{mine.length === 1 ? "" : "s"} still open · {stops.length} stop{stops.length === 1 ? "" : "s"} · {lineCount} lines</div>
         {stops.map(stopCard)}
@@ -120,7 +120,7 @@ export default function TripScreen({ tripId, onBack, onOpenTicket }) {
         {waiting.length > 0 && !isOut && <div style={{ fontSize: 12, color: GRAY, padding: "0 4px" }}>{waiting.length === 1 ? "One order is" : `${waiting.length} orders are`} not ready yet. Finish picking, then Go unlocks for the whole trip.</div>}
         {!open.length && <div style={{ ...card, color: "#0b5a30", fontWeight: 800 }}>Every order on this trip is delivered.</div>}
       </div>
-      <div style={{ position: "fixed", left: 0, right: 0, bottom: 64, zIndex: 20, background: "#fff", borderTop: "1px solid #dde3f2", padding: "10px 12px 12px" }}>
+      <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 58px)", zIndex: 30, background: "#fff", borderTop: "1px solid #dde3f2", padding: "10px 12px 12px" }}>
         <div style={{ maxWidth: 520, margin: "0 auto", display: "flex", flexDirection: "column", gap: 8 }}>
           {!open.length ? <button onClick={onBack} style={bigBtn(true)}>Back to Deliveries</button>
             : isOut ? (!walking && nextStop ? <a href={goHref} target="_blank" rel="noreferrer" style={bigBtn(true)}><Icon name="navigate" size={22} />Open route in Maps</a> : <div style={{ textAlign: "center", fontSize: 13, color: GRAY, fontWeight: 700 }}>Tap Delivered at each stop</div>)
