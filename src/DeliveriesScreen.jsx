@@ -5,7 +5,8 @@ import { Top } from "./MoreScreen";
 import { NAVY, YELLOW, GRAY, GREEN, RED, Icon, column } from "./ui";
 import { timeText } from "./useDeliveries";
 import useTeam from "./team";
-import { statusOf, goOut, markDelivered, initials } from "./ticketsDb";
+import { statusOf, goOut, markDelivered, initials, combineTrip, tripGo } from "./ticketsDb";
+import { stopsOf, tripTitle } from "./TripScreen";
 import { Pill } from "./TicketScreen";
 
 const SHADOW = "0 1px 3px rgba(10,0,148,.18), 0 4px 10px rgba(10,0,148,.06)";
@@ -50,7 +51,7 @@ export function AddDeliverySheet({ customer, onClose, onAdded }) {
 }
 
 // More › Deliveries
-export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, onOpenTicket }) {
+export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, onOpenTicket, onOpenTrip }) {
   const { rows, ready } = usePlanned();
   const { me } = useTeam();
   const who = me?.name || null;
@@ -58,9 +59,23 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, on
   const [stFilter, setStFilter] = useState("All");
   const [pick, setPick] = useState(false);
   const [q, setQ] = useState("");
+  const [sel, setSel] = useState(null); // null = normal list; an array = choosing orders for a trip
   const open = rows.filter((r) => !r.done_at), done = rows.filter((r) => r.done_at);
   const stOk = (r) => stFilter === "All" || (stFilter === "Done" ? !!r.done_at : statusOf(r) === stFilter.toLowerCase());
-  const shown = (list) => list.filter((r) => stOk(r) && (filter === "All" || r.car === filter || (r.car === "Either" && filter !== "Walk")));
+  const carOk = (car) => filter === "All" || car === filter || (car === "Either" && filter !== "Walk");
+  const shown = (list) => list.filter((r) => stOk(r) && carOk(r.car));
+  // Orders that share a trip_id are one trip card while any of them is still open
+  const trips = useMemo(() => {
+    const m = {};
+    rows.forEach((r) => { if (r.trip_id) (m[r.trip_id] ||= []).push(r); });
+    return Object.entries(m).filter(([, g]) => g.length >= 2 && g.some((r) => !r.done_at)).map(([id, g]) => ({ id, rows: g }));
+  }, [rows]);
+  const inTrip = new Set(trips.flatMap((t) => t.rows.map((r) => r.id)));
+  const tripKey = (t) => { const o = t.rows.filter((r) => !r.done_at); return ["new", "picking", "ready", "out"][Math.min(...o.map((r) => ({ new: 0, picking: 1, ready: 2, out: 3 })[statusOf(r)]))]; };
+  const tripShown = (t) => { const k = tripKey(t); const car = t.rows.find((r) => r.car && r.car !== "Either")?.car || "Either"; return (stFilter === "All" || stFilter.toLowerCase() === k) && carOk(car); };
+  const canPick = (r) => !r.done_at && !r.out_at && !inTrip.has(r.id);
+  const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const doCombine = async () => { const ids = sel; const t = await combineTrip(ids); setSel(null); if (t) onOpenTrip?.(t); };
   const count = (k) => rows.filter((r) => (k === "Done" ? !!r.done_at : statusOf(r) === k.toLowerCase())).length;
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -81,6 +96,7 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, on
   };
   const card = (r, i, isDone) => {
     const st = statusOf(r);
+    const selecting = sel !== null, pickable = selecting && canPick(r), picked = selecting && sel.includes(r.id);
     const prog = r.progress || { total: 0, checked: 0 };
     const detail = isDone ? `Delivered ${timeText(r.done_at)}${r.delivered_by ? ` · ${initials(r.delivered_by)}` : ""}${r.byCar ? " · caught by the car tracker" : ""}`
       : st === "out" ? `Left ${timeText(r.out_at)}${r.carSeen ? " · car stopped here, confirm it" : ""}`
@@ -94,24 +110,53 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, on
       : <button onClick={() => onOpenTicket?.(r.id)} style={{ ...small, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY }}>Open</button>;
     const pct = prog.total ? Math.round((prog.checked / prog.total) * 100) : 0;
     return (
-      <div key={r.id} style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: "12px 12px", display: "flex", alignItems: "center", gap: 10, opacity: isDone ? 0.85 : 1, border: !isDone && i === 0 ? `2px solid ${YELLOW}` : "2px solid transparent" }}>
-        <button onClick={() => onOpenTicket?.(r.id)} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
+      <div key={r.id} style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: "12px 12px", display: "flex", alignItems: "center", gap: 10, opacity: selecting && !pickable ? 0.4 : isDone ? 0.85 : 1, border: picked || (!selecting && !isDone && i === 0) ? `2px solid ${YELLOW}` : "2px solid transparent" }}>
+        {pickable && <span onClick={() => toggle(r.id)} style={{ flex: "none", width: 30, height: 30, borderRadius: 9, boxSizing: "border-box", border: picked ? 0 : `2.5px solid ${NAVY}`, background: picked ? NAVY : "#fff", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>{picked && <Icon name="check" size={20} />}</span>}
+        <button onClick={() => (selecting ? pickable && toggle(r.id) : onOpenTicket?.(r.id))} style={{ flex: 1, minWidth: 0, background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
           <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}><span style={{ fontSize: 16, fontWeight: 800, color: NAVY, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.customers?.name || "Customer"}</span><Pill status={st} /></span>
           <span style={{ display: "block", fontSize: 13, color: GRAY, marginTop: 1 }}>{[r.customers?.acct_num, r.car !== "Either" && r.car, r.invoice_no && `Inv ${r.invoice_no}`, invoiceText(r.invoice_at)].filter(Boolean).join(" · ")}</span>
           <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: isDone ? "#0b6b32" : "#2a3550", marginTop: 2 }}>{detail}</span>
           {partsLine(r) && <span style={{ display: "block", fontSize: 12, fontWeight: 800, color: NAVY, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{partsLine(r)}</span>}
           {st === "picking" && prog.total > 0 && <span style={{ display: "block", height: 6, borderRadius: 3, background: "#f0e2c4", marginTop: 7, overflow: "hidden" }}><span style={{ display: "block", width: `${pct}%`, height: 6, background: "#d98a00" }} /></span>}
         </button>
-        {action}
-        {!isDone && st === "new" && <button onClick={() => { if (window.confirm("Take this stop off the list?")) removeDelivery(r.id); }} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 28, height: 36, cursor: "pointer" }}>×</button>}
-        {isDone && <button onClick={() => removeDelivery(r.id)} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 28, height: 36, cursor: "pointer" }}>×</button>}
+        {!selecting && action}
+        {!selecting && !isDone && st === "new" && <button onClick={() => { if (window.confirm("Take this stop off the list?")) removeDelivery(r.id); }} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 28, height: 36, cursor: "pointer" }}>×</button>}
+        {!selecting && isDone && <button onClick={() => removeDelivery(r.id)} aria-label="Remove" style={{ background: "none", border: 0, color: GRAY, fontSize: 22, width: 28, height: 36, cursor: "pointer" }}>×</button>}
+      </div>
+    );
+  };
+  const tripCard = (t) => {
+    const o = t.rows.filter((r) => !r.done_at);
+    const k = tripKey(t);
+    const stops = stopsOf(t.rows);
+    const waiting = o.filter((r) => !r.out_at && statusOf(r) !== "ready").length;
+    const small = { flex: "none", minHeight: 44, padding: "0 16px", borderRadius: 12, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" };
+    const car = t.rows.find((r) => r.car && r.car !== "Either")?.car;
+    const lines = o.reduce((n, r) => n + (r.progress?.total || r.items?.length || 0), 0);
+    return (
+      <div key={t.id} style={{ background: "#fff", borderRadius: 16, padding: "12px 14px", border: `2px solid ${YELLOW}`, boxShadow: SHADOW, opacity: sel !== null ? 0.4 : 1 }}>
+        <button onClick={() => sel === null && onOpenTrip?.(t.id)} style={{ display: "block", width: "100%", background: "none", border: 0, padding: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer" }}>
+          <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}><span style={{ display: "flex", alignItems: "center", gap: 8, color: NAVY, minWidth: 0 }}><Icon name="truck" size={22} /><span style={{ fontSize: 16, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Trip: {tripTitle(t.rows)}</span></span><Pill status={k} /></span>
+          <span style={{ display: "block", fontSize: 13, color: GRAY, marginTop: 2 }}>{o.length} order{o.length === 1 ? "" : "s"} · {stops.length} stop{stops.length === 1 ? "" : "s"} · {lines} lines{car ? ` · ${car}` : ""}</span>
+          {stops.map((s, i) => (
+            <span key={s.customerId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: i ? "1px solid #e6eaf5" : 0, marginTop: i ? 0 : 6 }}>
+              <span style={{ flex: "none", width: 24, height: 24, borderRadius: 12, background: s.status === "delivered" ? "#0b6b38" : NAVY, color: "#fff", fontSize: 13, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{s.status === "delivered" ? <Icon name="check" size={14} /> : i + 1}</span>
+              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 14, fontWeight: 800, color: "#101640", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span><span style={{ display: "block", fontSize: 12, color: GRAY }}>Inv {s.rows.map((r) => r.invoice_no).filter(Boolean).join(" + ")}</span></span>
+              <Pill status={s.status} />
+            </span>
+          ))}
+        </button>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: GRAY, flex: 1 }}>{k === "out" ? `Left ${timeText(o.find((r) => r.out_at)?.out_at)}` : waiting ? `Go unlocks when every order is ready` : "Every order is ready"}</span>
+          <button onClick={() => onOpenTrip?.(t.id)} style={{ ...small, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY }}>Open</button>
+        </div>
       </div>
     );
   };
   const chip = (on) => ({ minHeight: 38, padding: "0 14px", borderRadius: 19, border: 0, background: on ? NAVY : "#e6e9f6", color: on ? "#fff" : NAVY, fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer" });
   return (
     <div>
-      <Top title="Deliveries" onBack={onBack} right={<span style={{ fontSize: 13, fontWeight: 800 }}>{today}</span>} />
+      <Top title="Deliveries" onBack={sel !== null ? () => setSel(null) : onBack} right={sel !== null ? <button onClick={() => setSel(null)} style={{ background: "none", border: 0, color: "#fff", fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>Cancel</button> : <span style={{ fontSize: 13, fontWeight: 800 }}>{today}</span>} />
       <div style={{ ...column, padding: 12, paddingBottom: 30, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 6, overflowX: "auto" }}>
           {["All", "Picking", "Ready", "Out", "Done"].map((f) => <button key={f} onClick={() => setStFilter(f)} style={{ ...chip(stFilter === f), flex: "none" }}>{f}{f === "All" ? ` ${rows.length}` : ` ${count(f)}`}</button>)}
@@ -121,15 +166,25 @@ export default function DeliveriesScreen({ customers, onBack, onOpenCustomer, on
         </div>
         {!ready && <div style={{ color: GRAY, padding: 14 }}>Loading…</div>}
         {ready && rows.length === 0 && <div style={{ background: "#fff", borderRadius: 16, boxShadow: SHADOW, padding: 18, color: GRAY, fontSize: 15, lineHeight: 1.45 }}>No deliveries planned yet. Tap <b>Add delivery</b> below, or open a customer and tap <b>Deliver</b>.</div>}
-        {shown(open).map((r, i) => card(r, i, false))}
-        {shown(done).length > 0 && <div style={{ fontSize: 13, fontWeight: 800, color: "#555f82", letterSpacing: ".06em", textTransform: "uppercase", marginTop: 6 }}>Delivered today</div>}
-        {shown(done).map((r, i) => card(r, i, true))}
+        {trips.filter(tripShown).map(tripCard)}
+        {shown(open.filter((r) => !inTrip.has(r.id))).map((r, i) => card(r, i, false))}
+        {shown(done.filter((r) => !inTrip.has(r.id))).length > 0 && <div style={{ fontSize: 13, fontWeight: 800, color: "#555f82", letterSpacing: ".06em", textTransform: "uppercase", marginTop: 6 }}>Delivered today</div>}
+        {shown(done.filter((r) => !inTrip.has(r.id))).map((r, i) => card(r, i, true))}
         <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          <button onClick={() => setSel([])} disabled={open.filter(canPick).length < 2} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer", opacity: open.filter(canPick).length < 2 ? 0.45 : 1 }}>Combine</button>
           <button onClick={best} disabled={open.length < 2} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer", opacity: open.length < 2 ? 0.45 : 1 }}>Best order</button>
           <button onClick={() => setPick(true)} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: 0, background: GOLD_BTN, boxShadow: "0 3px 0 #c9a200", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>+ Add delivery</button>
         </div>
         {done.length > 0 && <button onClick={clearDone} style={{ background: "none", border: 0, color: GRAY, fontWeight: 700, fontSize: 14, fontFamily: "inherit", padding: 10, cursor: "pointer" }}>Clear delivered stops</button>}
       </div>
+      {sel !== null && (
+        <div style={{ position: "fixed", left: 0, right: 0, bottom: 64, zIndex: 20, background: "#fff", borderTop: "1px solid #dde3f2", padding: "10px 12px 12px" }}>
+          <div style={{ maxWidth: 520, margin: "0 auto" }}>
+            <button disabled={sel.length < 2} onClick={doCombine} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 52, borderRadius: 14, border: 0, fontFamily: "inherit", fontWeight: 800, fontSize: 17, background: sel.length < 2 ? "#dfe3f0" : GOLD_BTN, boxShadow: sel.length < 2 ? "none" : "0 3px 0 #c9a200", color: sel.length < 2 ? "#4a5272" : NAVY, cursor: sel.length < 2 ? "default" : "pointer" }}>{sel.length < 2 ? "Tap 2 or more orders" : `Combine ${sel.length} orders into one trip`}</button>
+            <div style={{ fontSize: 12, color: GRAY, textAlign: "center", marginTop: 6 }}>Each order keeps its own invoice and checklist.</div>
+          </div>
+        </div>
+      )}
       {pick && !(typeof pick === "object") && (
         <div onClick={() => setPick(false)} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(16,22,64,.45)", display: "flex", alignItems: "flex-end" }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxHeight: "80%", overflowY: "auto", background: "#f3f6fb", borderRadius: "20px 20px 0 0", padding: "14px 16px calc(env(safe-area-inset-bottom) + 16px)" }}>

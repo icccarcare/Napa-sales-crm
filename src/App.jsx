@@ -26,6 +26,7 @@ import TeamBoard from "./TeamBoard";
 import { useRepNames } from "./team";
 import useDeliveries, { timeText, dayText, stayText } from "./useDeliveries";
 import DeliveriesScreen, { AddDeliverySheet } from "./DeliveriesScreen";
+import TripScreen from "./TripScreen";
 import TicketScreen, { TicketHistory } from "./TicketScreen";
 import DeliveryReport from "./DeliveryReport";
 import useCalls, { callTime, callDay, talkText } from "./useCalls";
@@ -1279,7 +1280,7 @@ function CRM({onSignOut}){
   const [showCallLog,setShowCallLog] = useState(false);
   const [focusSearch,setFocusSearch] = useState(false);
   const [deliverFor,setDeliverFor]=useState(null);
-  const [ticketId,setTicketId]=useState(null);
+  const [ticketId,setTicketId]=useState(null);const [tripId,setTripId]=useState(null);const [ticketBack,setTicketBack]=useState("deliveries");
   // Tapping a delivery alert on the phone opens straight to the Deliveries list
   useEffect(()=>{try{const q=new URLSearchParams(window.location.search);if(q.get("open")==="deliveries"){setTab("deliveries");window.history.replaceState(null,"",window.location.pathname);}}catch{/* ignore */}},[]);
   const cameFrom=useRef("home"); // where you were before opening More
@@ -1385,7 +1386,7 @@ function CRM({onSignOut}){
   const navTo=k=>{
     if(k==="more"){
       if(tab==="more"){setTab(cameFrom.current||"home");return;}
-      cameFrom.current=["sales","cars","team","log","deliveries","ticket","deliveryReport"].includes(tab)?"home":tab;
+      cameFrom.current=["sales","cars","team","log","deliveries","ticket","trip","deliveryReport"].includes(tab)?"home":tab;
     }
     setTab(k);
   };
@@ -1509,8 +1510,9 @@ function CRM({onSignOut}){
       {tab==="more"&&<MoreScreen overdue={stats.overdue} go={goMore} onSignOut={onSignOut} onBack={goHome}/>}
       {tab==="notifications"&&<Notifications overdue={stats.overdue} neglected={neglectedList(customers).length} onBack={()=>setTab(cameFrom.current||"home")} go={k=>{if(k==="accounts"||k==="tasks"){setTab(k);window.scrollTo(0,0);}else goMore(k);}}/>}
       {tab==="cars"&&<CarsScreen onBack={()=>setTab("more")}/>}
-      {tab==="deliveries"&&<DeliveriesScreen customers={customers} onBack={()=>setTab("more")} onOpenTicket={id=>{setTicketId(id);setTab("ticket");window.scrollTo(0,0);}} onOpenCustomer={id=>{const c=customers.find(x=>x.id===id);if(c)setSelected(c);}}/>}
-      {tab==="ticket"&&ticketId!=null&&<TicketScreen key={ticketId} id={ticketId} onBack={()=>{setTab("deliveries");window.scrollTo(0,0);}} onOpenCustomer={id=>{const c=customers.find(x=>x.id===id);if(c)setSelected(c);}}/>}
+      {tab==="deliveries"&&<DeliveriesScreen customers={customers} onBack={()=>setTab("more")} onOpenTicket={id=>{setTicketId(id);setTicketBack("deliveries");setTab("ticket");window.scrollTo(0,0);}} onOpenTrip={id=>{setTripId(id);setTab("trip");window.scrollTo(0,0);}} onOpenCustomer={id=>{const c=customers.find(x=>x.id===id);if(c)setSelected(c);}}/>}
+      {tab==="ticket"&&ticketId!=null&&<TicketScreen key={ticketId} id={ticketId} onBack={()=>{setTab(ticketBack);window.scrollTo(0,0);}} onOpenCustomer={id=>{const c=customers.find(x=>x.id===id);if(c)setSelected(c);}}/>}
+      {tab==="trip"&&tripId!=null&&<TripScreen key={tripId} tripId={tripId} onBack={()=>{setTab("deliveries");window.scrollTo(0,0);}} onOpenTicket={id=>{setTicketId(id);setTicketBack("trip");setTab("ticket");window.scrollTo(0,0);}}/>}
       {tab==="deliveryReport"&&<DeliveryReport onBack={()=>setTab("more")}/>}
       {deliverFor&&<AddDeliverySheet customer={deliverFor} onClose={()=>setDeliverFor(null)}/>}
       {tab==="sales"&&<><Top title="Sales and goals" onBack={()=>setTab("more")}/><SalesScreen onTeam={()=>setTab("team")}/></>}
