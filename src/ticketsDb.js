@@ -66,3 +66,13 @@ export async function saveShortNote(lineId, note) { await supabase.from("deliver
 export async function checkAll(deliveryId, who) {
   await supabase.from("delivery_lines").update({ status: "done", checked_at: nowISO(), checked_by: who || null }).eq("delivery_id", deliveryId).eq("status", "todo");
 }
+
+// Trips: orders that ride in the same car share a trip_id. Each order keeps its own invoice, lines and times.
+const inIds = async (ids, patch) => { const { error } = await supabase.from("planned_deliveries").update(patch).in("id", ids); ping(); return error; };
+export async function combineTrip(ids) { const trip = crypto.randomUUID(); const e = await inIds(ids, { trip_id: trip }); return e ? null : trip; }
+export const addToTrip = (tripId, ids) => inIds(ids, { trip_id: tripId });
+export const takeOffTrip = (ids) => inIds(ids, { trip_id: null });
+export async function splitTrip(tripId) { const { error } = await supabase.from("planned_deliveries").update({ trip_id: null }).eq("trip_id", tripId); ping(); return error; }
+export const setTripCar = (ids, car) => inIds(ids, { car });
+export const tripGo = (ids, who, car) => inIds(ids, { out_at: nowISO(), out_by: who || null, ...(car ? { car } : {}) });
+export const tripDelivered = (ids, who, how = "tapped") => inIds(ids, { done_at: nowISO(), delivered_by: who || null, delivered_how: how });
