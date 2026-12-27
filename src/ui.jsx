@@ -144,13 +144,13 @@ export function BottomNav({ tab, setTab }) {
   // Screens opened from More still light up the More button
   const active = ["sales", "cars", "team", "log", "deliveries", "ticket", "trip", "deliveryReport", "more"].includes(tab) ? "more" : tab;
   return (
-    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 60, background: "#fff", borderTop: `1px solid ${LINE}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 60, background: NAVY, borderTop: `2px solid ${YELLOW}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div style={{ ...column, display: "flex" }}>
         {[["home", "Home"], ["accounts", "Accounts"], ["route", "Route"], ["tasks", "Tasks"], ["more", "More"]].map(([k, label]) => {
           const on = active === k;
           return (
-            <button key={k} onClick={() => { setTab(k); window.scrollTo(0, 0); }} aria-current={on ? "page" : undefined} style={{ position: "relative", flex: 1, minHeight: 56, padding: "7px 0 8px", border: 0, background: "none", cursor: "pointer", fontFamily: "inherit", color: on ? NAVY : GRAY, fontWeight: on ? 800 : 600, fontSize: 12, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-              {on && <span style={{ position: "absolute", top: 0, left: "28%", right: "28%", height: 3, borderRadius: "0 0 3px 3px", background: NAVY }} />}
+            <button key={k} onClick={() => { setTab(k); window.scrollTo(0, 0); }} aria-current={on ? "page" : undefined} style={{ position: "relative", flex: 1, minHeight: 56, padding: "7px 0 8px", border: 0, background: "none", cursor: "pointer", fontFamily: "inherit", color: on ? YELLOW : "rgba(255,255,255,.72)", fontWeight: on ? 800 : 600, fontSize: 12, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+              {on && <span style={{ position: "absolute", top: 0, left: "28%", right: "28%", height: 3, borderRadius: "0 0 3px 3px", background: YELLOW }} />}
               <Icon name={k} />{label}
             </button>
           );
