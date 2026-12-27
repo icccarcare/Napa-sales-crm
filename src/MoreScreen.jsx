@@ -4,6 +4,7 @@ import useVehicles, { isMoving, atStore, seenText } from "./useVehicles";
 import VehicleScreen from "./VehicleScreen";
 import { NAVY, RED, YELLOW, GREEN, GRAY, column } from "./ui";
 import { supabase } from "./supabase";
+import useFxSettings, { setFx, isDecember } from "./fxSettings";
 
 const row = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 60, padding: "10px 14px", background: "#fff", border: 0, borderTop: "1px solid #eef2f9", fontFamily: "inherit", cursor: "pointer", textAlign: "left" };
 
@@ -133,6 +134,25 @@ function AlertsCard() {
 }
 
 // Who drives: they get the Ready alert right away. Everyone gets the 5 minute reminder.
+function EffectsCard() {
+  const fx = useFxSettings();
+  const dec = isDecember();
+  const tog = (on) => <span style={{ flex: "none", width: 48, height: 28, borderRadius: 14, background: on ? GREEN : "#c9d1ea", position: "relative", display: "inline-block" }}><span style={{ position: "absolute", top: 2, left: on ? 22 : 2, width: 24, height: 24, borderRadius: 12, background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.3)" }} /></span>;
+  const line = (name, title, sub, on) => (
+    <button onClick={() => setFx(name, !on)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", background: "none", border: 0, borderTop: "1px solid #e6eaf5", padding: "10px 0", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}>
+      <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: 15, fontWeight: 800, color: "#101640" }}>{title}</span><span style={{ display: "block", fontSize: 12, color: GRAY }}>{sub}</span></span>
+      {tog(on)}
+    </button>
+  );
+  return (
+    <div style={{ background: "#fff", borderRadius: 14, border: "1.5px solid #dde5f4", marginTop: 14, padding: "12px 14px" }}>
+      <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>Screen effects</div>
+      <div style={{ fontSize: 13, color: GRAY, margin: "2px 0 8px" }}>These only change this phone. They are always off on ticket and trip screens.</div>
+      {line("weather", "Weather effects", "Rain and thunderstorms show up when it is really happening in Pilot Point", fx.weather)}
+      {dec && line("snow", "Holiday snow", "Falling snow that piles up along the bottom. Shows only in December", fx.snow)}
+    </div>
+  );
+}
 function DriversCard() {
   const [people, setPeople] = useState([]);
   useEffect(() => { supabase.from("team_members").select("id, name, drives").eq("active", true).order("sort_order").order("name").then(({ data }) => setPeople(data || [])); }, []);
@@ -191,6 +211,7 @@ export default function MoreScreen({ overdue, go, onSignOut, onBack }) {
         <InstallCard />
         <AlertsCard />
         <DriversCard />
+        <EffectsCard />
         {onSignOut && <button onClick={onSignOut} style={{ marginTop: 14, width: "100%", minHeight: 50, borderRadius: 12, border: "2px solid #dde5f4", background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>Sign out</button>}
         <div style={{ textAlign: "center", color: GRAY, fontSize: 13, marginTop: 14 }}>The bottom bar keeps what you use all day. Everything else lives here.</div>
       </div>

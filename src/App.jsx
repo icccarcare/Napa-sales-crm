@@ -21,6 +21,7 @@ import CustomerCard from "./CustomerCard";
 import useVisitDays from "./useVisitDays";
 import usePhoneBack from "./usePhoneBack";
 import Home from "./Home";
+import WeatherFx from "./WeatherFx";
 import Tasks from "./Tasks";
 import TeamBoard from "./TeamBoard";
 import { useRepNames } from "./team";
@@ -1517,6 +1518,7 @@ function CRM({onSignOut}){
       {deliverFor&&<AddDeliverySheet customer={deliverFor} onClose={()=>setDeliverFor(null)}/>}
       {tab==="sales"&&<><Top title="Sales and goals" onBack={()=>setTab("more")}/><SalesScreen onTeam={()=>setTab("team")}/></>}
       {tab==="log"&&<VisitLog customers={customers} onOpenVisit={showVisit} onOpenCustomer={setSelected}/>}
+      <WeatherFx off={tab==="ticket"||tab==="trip"}/>
       <BottomNav tab={tab} setTab={navTo}/>
 
       {/* ── MODALS ── */}
